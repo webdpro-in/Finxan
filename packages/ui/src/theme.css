@@ -1,0 +1,59 @@
+/* Colour jobs: orange = what you are changing, blue = the result, green = pool and good news.
+   Chart steps are darker or lighter than the logo so they stay apart for colour-blind readers. */
+:root {
+  color-scheme: light;
+  --page: #f4f6f8; --surface: #fff; --raised: #fff; --sunken: #eef1f4; --line: #dce2e8; --edge: #8290a0;
+  --ink: #14202c; --soft: #526071; --act: #17659c; --act-hover: #0f5183; --on-act: #fff; --act-wash: #e6f1f8;
+  --c-blue: #2380c3; --c-orange: #ee8426; --c-green: #35802a; --c-gray: #8a97a5; --c-pale: #bcc6cf;
+  --warn: #9a4700; --warn-wash: #fdf0e3; --bad: #b3261e; --bad-wash: #fcebea; --good: #2b6e21; --good-wash: #eaf4e7;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f1317; --surface: #151a20; --raised: #1c232b; --sunken: #0b0e12; --line: #2a323c; --edge: #66758a;
+  --ink: #e8edf2; --soft: #9eacba; --act: #62b1e6; --act-hover: #86c5ee; --on-act: #07141e; --act-wash: #17293a;
+  --c-blue: #4a9fdc; --c-orange: #e07d2e; --c-green: #2f7d38; --c-gray: #75828f; --c-pale: #4b5763;
+  --warn: #f2a765; --warn-wash: #2e2115; --bad: #ff8f86; --bad-wash: #331b1a; --good: #83c976; --good-wash: #18281a;
+}
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page); --color-surface: var(--surface); --color-raised: var(--raised); --color-sunken: var(--sunken); --color-line: var(--line); --color-edge: var(--edge);
+  --color-ink: var(--ink); --color-soft: var(--soft); --color-act: var(--act); --color-act-hover: var(--act-hover); --color-on-act: var(--on-act); --color-act-wash: var(--act-wash);
+  --color-cblue: var(--c-blue); --color-corange: var(--c-orange); --color-cgreen: var(--c-green); --color-cgray: var(--c-gray); --color-cpale: var(--c-pale);
+  --color-warn: var(--warn); --color-warn-wash: var(--warn-wash); --color-bad: var(--bad); --color-bad-wash: var(--bad-wash); --color-good: var(--good); --color-good-wash: var(--good-wash);
+  --color-transparent: transparent; --color-current: currentColor;
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --radius-sm: 4px; --radius-md: 7px; --radius-lg: 10px;
+}
+@layer base {
+  html { font-family: var(--font-sans); background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, [role="button"], summary, select, label:has(input[type="radio"]) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  ::selection { background: var(--act-wash); }
+  dialog { color: inherit; }
+  dialog::backdrop { background: rgb(8 14 20 / .45); }
+}
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  /* The slant of the logo's cut, used only where something marks a position. */
+  .slant { transform: skewX(-14deg); }
+  .slider { appearance: none; width: 100%; height: 24px; background: none; }
+  .slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--line) var(--fill, 0%)); }
+  .slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--line) var(--fill, 0%)); }
+  .slider::-webkit-slider-thumb { appearance: none; width: 13px; height: 22px; margin-top: -9px; border-radius: 3px; background: var(--c-orange); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--c-orange); transform: skewX(-14deg); }
+  .slider::-moz-range-thumb { width: 10px; height: 18px; border-radius: 3px; background: var(--c-orange); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--c-orange); transform: skewX(-14deg); }
+  .slider:focus-visible { outline-offset: 0; border-radius: 4px; }
+  .field { height: 36px; width: 100%; border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); padding: 0 10px; font-size: 14px; }
+  textarea.field { height: auto; padding: 8px 10px; }
+  .field[aria-invalid="true"] { border-color: var(--bad); }
+  .grid-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .grid-table th { text-align: left; font-weight: 550; color: var(--soft); font-size: 13px; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: bottom; }
+  .grid-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .grid-table tr:last-child td { border-bottom: 0; }
+  .grid-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise .18s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+}

@@ -1,0 +1,62 @@
+# Builds signed installers as a DRAFT release. A person checks the draft and publishes it.
+# One-time setup is in docs/RELEASING.md. Signing keys live only in the "release" environment's secrets.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: read }
+jobs:
+  build:
+    environment: release
+    permissions: { contents: write }
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # each job adds its platform to the same latest.json
+      matrix:
+        include:
+          - { os: macos-latest, args: "--target universal-apple-darwin", targets: "aarch64-apple-darwin x86_64-apple-darwin" }
+          - { os: windows-latest, args: "", targets: "" }
+          - { os: ubuntu-22.04, args: "", targets: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the signing setup
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUB: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$PUB" ] || { echo "::error::Add the updater keys first. See docs/RELEASING.md"; exit 1; }
+          v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match version $v"; exit 1; }
+      - if: startsWith(matrix.os, 'ubuntu')
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev
+      - if: matrix.targets != ''
+        run: rustup target add ${{ matrix.targets }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Turn on signed updates for this build
+        shell: bash
+        env: { PUB: "${{ vars.TAURI_UPDATER_PUBKEY }}" }
+        run: |
+          node -e 'require("fs").writeFileSync("apps/desktop/src-tauri/release.conf.json", JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.PUB, endpoints: [`https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`] } } }))'
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: finxan ${{ github.ref_name }}
+          releaseDraft: true
+          args: --config src-tauri/release.conf.json ${{ matrix.args }}

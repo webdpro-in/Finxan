@@ -1,0 +1,15 @@
+node_modules
+dist
+.next
+out
+target
+apps/desktop/src-tauri/gen
+test-results
+playwright-report
+*.tsbuildinfo
+next-env.d.ts
+.env*
+*.key
+*.key.pub
+.DS_Store
+apps/desktop/src-tauri/release.conf.json

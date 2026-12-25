@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@finxan/ui/theme.css";
+@source "../../../packages/ui/src";

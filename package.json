@@ -1,0 +1,18 @@
+{
+  "name": "finxan",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev": "pnpm --filter @finxan/desktop dev",
+    "desktop": "pnpm --filter @finxan/desktop tauri dev",
+    "web": "pnpm --filter @finxan/web dev",
+    "test": "vitest run",
+    "test:ui": "pnpm --filter @finxan/desktop test:ui",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm --filter @finxan/desktop build && pnpm --filter @finxan/web build"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
