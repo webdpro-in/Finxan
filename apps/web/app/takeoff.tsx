@@ -16,15 +16,19 @@ const WHO = [
 const PARTS = ["x", "y", "s", "rx", "ry", "rz", "lid"] as const;
 type Pose = Record<(typeof PARTS)[number] | "at", number>;
 const pose = (at: number, x: number, y: number, s: number, rx: number, ry: number, rz: number, lid: number): Pose => ({ at, x, y, s, rx, ry, rz, lid });
+// The laptop rests beside each text: right for founders, left for business owners, right for investors. On the way across it banks,
+// and the lid leans in while the keyboard tips up.
 const WIDE = [
-  pose(0, 71, 64, 0.95, -8, -27, 1, 104), pose(0.1, 66, 62, 0.96, -6, -21, 0.5, 104), pose(0.2, 62, 58, 1, 8, 13, 6, 106), pose(0.31, 68, 66, 1.04, 24, -20, 1, 109),
-  pose(0.42, 69, 68, 1.07, 21, -13, 0, 110), pose(0.52, 67, 67, 1.04, 27, -29, -1.5, 110), pose(0.62, 69, 68, 1.07, 21, -14, 0, 110), pose(0.7, 67, 67, 1.04, 27, -28, -1, 110),
-  pose(0.77, 68, 67, 1.05, 23, -15, 0, 108), pose(0.875, 56, 58, 1.04, 42, -11, 2, 0), pose(0.94, 51, 53, 0.98, 50, 0, 3, 0), pose(1, 50, 64, 0.8, 60, 8, 5, 0),
+  pose(0, 71, 64, 0.95, -8, -27, 1, 104), pose(0.1, 66, 62, 0.96, -6, -21, 0.5, 104), pose(0.19, 62, 58, 1, 8, 13, 6, 106), pose(0.28, 68, 66, 1.04, 24, -20, 1, 109), pose(0.37, 69, 68, 1.07, 20, -12, 0, 112),
+  pose(0.42, 67, 67, 1.05, 23, -17, 0.5, 110), pose(0.485, 50, 70, 0.92, 35, -2, 7, 88), pose(0.55, 33, 67, 1.05, 23, 18, 0.5, 110), pose(0.61, 31, 68, 1.07, 20, 12, 0, 112),
+  pose(0.655, 33, 67, 1.05, 23, 17, -0.5, 110), pose(0.72, 50, 70, 0.92, 35, 2, -7, 88), pose(0.785, 67, 67, 1.05, 23, -18, -0.5, 110), pose(0.84, 69, 68, 1.07, 20, -12, 0, 110),
+  pose(0.91, 55, 58, 1.04, 42, -10, 2, 0), pose(0.955, 51, 53, 0.98, 50, 0, 3, 0), pose(1, 50, 64, 0.8, 60, 8, 5, 0),
 ];
 const TALL = [
-  pose(0, 50, 75, 0.86, -8, -25, 1, 104), pose(0.1, 50, 70, 0.88, -6, -19, 0.5, 104), pose(0.2, 50, 62, 0.92, 8, 12, 5, 106), pose(0.31, 50, 69, 0.98, 23, -17, 1, 109),
-  pose(0.42, 50, 70, 1, 20, -9, 0, 110), pose(0.52, 50, 69, 0.98, 25, 17, 1, 110), pose(0.62, 50, 70, 1, 20, 8, 0, 110), pose(0.7, 50, 69, 0.98, 25, -18, -1, 110),
-  pose(0.77, 50, 69, 1, 23, -9, 0, 108), pose(0.875, 50, 58, 1, 42, -9, 2, 0), pose(0.94, 50, 53, 0.98, 50, 0, 3, 0), pose(1, 50, 62, 0.8, 60, 6, 5, 0),
+  pose(0, 50, 75, 0.86, -8, -25, 1, 104), pose(0.1, 50, 70, 0.88, -6, -19, 0.5, 104), pose(0.19, 50, 62, 0.92, 8, 12, 5, 106), pose(0.28, 52, 69, 0.96, 23, -18, 1, 109), pose(0.37, 52, 70, 0.98, 19, -10, 0, 112),
+  pose(0.42, 52, 69, 0.97, 22, -14, 0.5, 110), pose(0.485, 50, 66, 0.9, 34, -1, 6, 88), pose(0.55, 48, 69, 0.96, 23, 18, 0.5, 110), pose(0.61, 48, 70, 0.98, 19, 10, 0, 112),
+  pose(0.655, 48, 69, 0.97, 22, 14, -0.5, 110), pose(0.72, 50, 66, 0.9, 34, 1, -6, 88), pose(0.785, 52, 69, 0.96, 23, -18, -0.5, 110), pose(0.84, 52, 70, 0.98, 19, -10, 0, 110),
+  pose(0.91, 50, 58, 1, 42, -9, 2, 0), pose(0.955, 50, 53, 0.98, 50, 0, 3, 0), pose(1, 50, 62, 0.8, 60, 6, 5, 0),
 ];
 const ease = (t: number) => t * t * (3 - 2 * t), span = (p: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (p - a) / (b - a)))), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** One smooth curve through every point: speed never jumps, and it never swings past a point. */
@@ -34,13 +38,13 @@ function at(list: Pose[], p: number): Pose {
   for (const k of PARTS) out[k] = (2 * t ** 3 - 3 * t * t + 1) * a[k] + (t ** 3 - 2 * t * t + t) * h * slope(k, i) + (3 * t * t - 2 * t ** 3) * b[k] + (t ** 3 - t * t) * h * slope(k, i + 1);
   return out;
 }
-const stopAt = (p: number) => (p < 0.47 ? 0 : p < 0.655 ? 1 : 2);
+const stopAt = (p: number) => (p < 0.485 ? 0 : p < 0.72 ? 1 : 2);
 
 /** Every layer's style at one point of the scroll. The server draws point 0, so the page looks right before any script runs. */
 function scene(p: number, tall: boolean): Record<string, CSSProperties> {
-  const list = tall ? TALL : WIDE, l = at(list, p), away = span(p, 0.1, 0.32), part = span(p, 0, 0.24), end = span(p, 0.915, 0.995), start = list[0]!, put = (x: number, y: number, s = 1) => `translate3d(${x.toFixed(2)}vw,${y.toFixed(2)}vh,0) scale(${s.toFixed(3)})`;
+  const list = tall ? TALL : WIDE, l = at(list, p), away = span(p, 0.1, 0.32), part = span(p, 0, 0.24), end = span(p, 0.94, 0.997), start = list[0]!, put = (x: number, y: number, s = 1) => `translate3d(${x.toFixed(2)}vw,${y.toFixed(2)}vh,0) scale(${s.toFixed(3)})`;
   const near = at(list, Math.min(p, 0.1)), fade = (a: number, b: number, c: number, d: number) => span(p, a, b) * (1 - span(p, c, d)), copy = 1 - span(p, 0.03, 0.11);
-  const say = (i: number): CSSProperties => { const o = i === 0 ? fade(0.27, 0.33, 0.44, 0.475) : i === 1 ? fade(0.465, 0.505, 0.625, 0.66) : fade(0.65, 0.69, 0.76, 0.8); return { opacity: +o.toFixed(3), transform: `translate3d(0,${((1 - o) * 26).toFixed(1)}px,0)` }; };
+  const say = (i: number): CSSProperties => { const o = i === 0 ? fade(0.25, 0.3, 0.41, 0.445) : i === 1 ? fade(0.525, 0.565, 0.645, 0.68) : fade(0.76, 0.8, 0.845, 0.875); return { opacity: +o.toFixed(3), transform: `translate3d(0,${((1 - o) * 26).toFixed(1)}px,0)` }; };
   return {
     lap: { transform: put(l.x, l.y, l.s) },
     peak: { transform: put(near.x, near.y + away * 95, mix(1, 1.12, part)) },
@@ -50,7 +54,7 @@ function scene(p: number, tall: boolean): Record<string, CSSProperties> {
     front: { transform: put(0, part * 80 + away * 40, 1 + part * 0.6) },
     top: { transform: put(0, mix(-75, 6, end), mix(1.2, 1.7, end)), opacity: end > 0 ? 1 : 0 },
     bottom: { transform: put(0, mix(75, -4, end), mix(1.2, 1.8, end)), opacity: end > 0 ? 1 : 0 },
-    haze: { opacity: +span(p, 0.955, 1).toFixed(3) },
+    haze: { opacity: +span(p, 0.965, 1).toFixed(3) },
     copy: { opacity: +copy.toFixed(3), transform: `translate3d(0,${(-(1 - copy) * 48).toFixed(1)}px,0)`, visibility: copy < 0.02 ? "hidden" : "visible" },
     say0: say(0), say1: say(1), say2: say(2),
     tabs: { opacity: +(1 - end).toFixed(3) },
@@ -88,7 +92,7 @@ export function Takeoff() {
     mode(); paint.observe(document.documentElement, { attributeFilter: ["data-theme"] }); watch.observe(el); addEventListener("scroll", wake, { passive: true }); addEventListener("resize", resize); addEventListener("pointermove", lean, { passive: true }); addEventListener("finxan:screen", wake); calm.addEventListener("change", mode);
     return () => { gone = true; cancelAnimationFrame(frame); paint.disconnect(); watch.disconnect(); c.removeEventListener("webglcontextlost", lost); laptop?.dispose(); removeEventListener("scroll", wake); removeEventListener("resize", resize); removeEventListener("pointermove", lean); removeEventListener("finxan:screen", wake); calm.removeEventListener("change", mode); };
   }, []);
-  const jump = (i: number) => { if (still) { picked.current = i; setWho(i); dispatchEvent(new Event("finxan:screen")); return; } const el = root.current!, p = [0.41, 0.6, 0.735][i]!; scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * p, behavior: "smooth" }); };
+  const jump = (i: number) => { if (still) { picked.current = i; setWho(i); dispatchEvent(new Event("finxan:screen")); return; } const el = root.current!, p = [0.37, 0.605, 0.825][i]!; scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * p, behavior: "smooth" }); };
   const cloud = (n: string) => `${BASE}/sky/${n}.webp`;
   return <section ref={root} className="fly" aria-label="Welcome">
     <noscript><style>{".fly{height:100svh}"}</style></noscript>
