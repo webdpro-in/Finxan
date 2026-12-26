@@ -14,7 +14,7 @@ function ThemeButton() {
 
 export function Header() {
   const path = usePathname(), menu = useRef<HTMLDialogElement>(null), [small, setSmall] = useState(false), [past, setPast] = useState(false), sky = path === "/" && !past;
-  useEffect(() => { const f = () => { setSmall(window.scrollY > 8); const h = document.querySelector<HTMLElement>(".fly"); setPast(!!h && window.scrollY > (h.offsetHeight - innerHeight) * 0.91); }; f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, [path]);
+  useEffect(() => { const f = () => { setSmall(window.scrollY > 8); const h = document.querySelector<HTMLElement>(".fly"); setPast(!!h && window.scrollY > (h.offsetHeight - innerHeight) * 0.945); }; f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, [path]);
   useEffect(() => { menu.current?.close(); }, [path]);
   const brand = <Link href="/" className="display flex items-center gap-2.5 text-lg font-bold"><MarkArt className="size-7" />finxan</Link>;
   return <>

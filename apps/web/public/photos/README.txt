@@ -1,4 +1,5 @@
-The clouds and mountain in ../sky were drawn for finxan with our own rendering code.
+The clouds, mountain and laptop in ../sky were drawn for finxan with our own rendering code.
+The moving laptop is our own model (app/laptop.ts), drawn with three.js (MIT licence).
 
 Photos from Unsplash, under the Unsplash License (free to use, no permission needed). https://unsplash.com/license
 hills     photo-1501854140801-50d01698950b
