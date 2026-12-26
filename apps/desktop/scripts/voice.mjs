@@ -1,6 +1,6 @@
 // Gets everything the built-in voice needs, checks each file, and builds the pronunciation helper. Safe to run again.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,13 +23,24 @@ async function get({ file, url, sha256 }) {
 const jobs = [...sums];
 await Promise.all(Array.from({ length: 6 }, async () => { for (let j; (j = jobs.shift()); ) await get(j); }));
 
+/** Runs a build step. On GitHub a failure also shows its last lines on the run's page. */
+function run(cmd, args, cwd) {
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 }), out = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ?? ""}`;
+  if (r.status === 0) return;
+  console.error(out.slice(-20000));
+  if (process.env.GITHUB_ACTIONS) { const bad = out.split(/\r?\n/).filter((l) => /error|fatal|cannot/i.test(l)); console.log(`::error::${(bad.length ? bad : out.split(/\r?\n/)).slice(-25).join("%0A").slice(-3500)}`); }
+  throw new Error(`${cmd} ${args[0]} failed (${r.status})`);
+}
 const triple = /host: (\S+)/.exec(execFileSync("rustc", ["-vV"], { encoding: "utf8" }))[1], exe = process.platform === "win32" ? ".exe" : "";
 const helper = join(dir, `espeak-ng-${triple}${exe}`), tree = join(src, "espeak-ng-1.52.0"), built = join(tree, "build");
 if (!existsSync(helper) || !existsSync(join(dir, "espeak-ng-data/hi_dict"))) {
-  execFileSync("tar", ["xzf", "espeak.tgz"], { cwd: src });
+  // One header is a link to a file that comes later, which Windows can't unpack. The real file is copied there instead.
+  run("tar", ["-xzf", "espeak.tgz", "--exclude=*/include/espeak/speak_lib.h"], src);
+  const headers = join(tree, "src/include"); mkdirSync(join(headers, "espeak"), { recursive: true }); rmSync(join(headers, "espeak/speak_lib.h"), { force: true });
+  copyFileSync(join(headers, "espeak-ng/speak_lib.h"), join(headers, "espeak/speak_lib.h"));
   const off = ["BUILD_SHARED_LIBS", "USE_ASYNC", "USE_MBROLA", "USE_LIBSONIC", "USE_LIBPCAUDIO", "USE_KLATT", "USE_SPEECHPLAYER"].map((o) => `-D${o}=OFF`);
-  execFileSync("cmake", ["-S", tree, "-B", built, "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", ...(process.platform === "darwin" ? ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"] : []), ...off], { stdio: "inherit" });
-  execFileSync("cmake", ["--build", built, "--config", "Release", "-j", "4"], { stdio: "inherit" });
+  run("cmake", ["-S", tree, "-B", built, "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", ...(process.platform === "darwin" ? ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"] : []), ...off]);
+  run("cmake", ["--build", built, "--config", "Release", "-j", "4"]);
   const program = [`src/espeak-ng${exe}`, `src/Release/espeak-ng${exe}`].map((f) => join(built, f)).find(existsSync);
   copyFileSync(program, helper);
   for (const f of ["intonations", "phondata", "phonindex", "phontab", "lang", "voices", ...["en", "es", "fr", "hi", "it", "pt"].map((l) => `${l}_dict`)]) cpSync(join(built, "espeak-ng-data", f), join(dir, "espeak-ng-data", f), { recursive: true });

@@ -7,7 +7,7 @@ describe("which file a visitor gets", () => {
   it.each([
     [mac, 0, "mac", undefined], ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0", 0, "windows", undefined], ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0", 10, "windows", undefined],
     ["Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0", 0, "linux", undefined], ["Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:140.0) Firefox/140.0", 0, "linux", "deb"], ["Mozilla/5.0 (X11; Fedora; Linux x86_64; rv:140.0) Firefox/140.0", 0, "linux", "rpm"],
-    [mac, 5, null, undefined], ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5, null, undefined], ["Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140.0 Mobile", 5, null, undefined], ["Mozilla/5.0 (X11; CrOS x86_64 1) Chrome/140.0", 0, null, undefined],
+    [mac, 5, "iphone", undefined], ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5, "iphone", undefined], ["Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140.0 Mobile", 5, "android", undefined], ["Mozilla/5.0 (X11; CrOS x86_64 1) Chrome/140.0", 0, null, undefined],
   ])("%s, %i touch points", (ua, touch, os, linux) => { expect(readDevice(ua, touch)).toEqual(linux ? { os, linux } : { os }); });
 });
 describe("which files the site offers", () => {

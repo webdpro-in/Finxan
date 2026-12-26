@@ -20,3 +20,5 @@ apps/desktop/src-tauri/voice/
 
 # Copied from packages when the site is built.
 apps/web/public/live/lib/
+apps/web/public/phone
+test-results-phone

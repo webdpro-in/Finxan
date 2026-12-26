@@ -2,6 +2,8 @@
 export const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
 
 export type OS = "mac" | "windows" | "linux";
+/** Phones get the version that is added to the home screen, from /phone/. */
+export type Phone = "iphone" | "android";
 export type Installer = { kind: "dmg" | "exe" | "msi" | "deb" | "rpm" | "appimage"; url: string; size: number; sha256?: string };
 /** The published release, looked up on GitHub when the site is built (scripts/release.mjs). Empty until one is really published. */
 export const RELEASE = JSON.parse(process.env.NEXT_PUBLIC_RELEASE || '{"version":null,"files":[]}') as { version: string | null; files: Installer[] };

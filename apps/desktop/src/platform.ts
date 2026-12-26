@@ -5,6 +5,9 @@ import type { Workspace } from "./model";
 
 /** The desktop app stores data in SQLite. A plain browser (used for development and UI tests) uses localStorage. */
 export const inApp = "__TAURI_INTERNALS__" in window;
+/** The version people add to a phone's home screen. It can't hold keys safely, talk or watch files, so those parts are left out. */
+export const phone = import.meta.env.MODE === "phone";
+export const here = phone ? "phone" : "computer";
 
 interface Row { id: string; name: string; role: string; currency: string; isSample: boolean; body: string }
 const K = "finxan:";
@@ -70,7 +73,12 @@ export async function aiRequest(provider: AIProviderId, base: string | null, act
 
 export async function saveReport(name: string, bytes: ArrayBuffer): Promise<string> {
   if (inApp) return invoke("save_report", { name, bytes: Array.from(new Uint8Array(bytes)) });
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const file = new File([bytes], `${name}.pdf`, { type: "application/pdf" });
+  // A phone saves a file through its share sheet.
+  if (phone && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return file.name; } catch (e) { if ((e as Error).name === "AbortError") return ""; }
+  }
+  const url = URL.createObjectURL(file);
   Object.assign(document.createElement("a"), { href: url, download: `${name}.pdf` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   return `${name}.pdf`;
