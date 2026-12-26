@@ -67,7 +67,10 @@ impl Voice {
             let threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
             // finxan sends no usage data, so the library's own switch is off too.
             let env = ort::init().with_telemetry(false).build().map_err(err(bad))?;
-            let s = ort::session::Session::builder(&env).map_err(err(bad))?.with_intra_threads(threads).map_err(err(bad))?.commit_from_file(self.dir.join("kokoro.onnx")).map_err(err("The voice model is missing or damaged"))?;
+            // The library's last speed-up step crashes on Intel and AMD processors while it reads this voice, so it is left out there.
+            use ort::session::builder::GraphOptimizationLevel::{Level2, All};
+            let level = if cfg!(target_arch = "x86_64") { Level2 } else { All };
+            let s = ort::session::Session::builder(&env).map_err(err(bad))?.with_optimization_level(level).map_err(err(bad))?.with_intra_threads(threads).map_err(err(bad))?.commit_from_file(self.dir.join("kokoro.onnx")).map_err(err("The voice model is missing or damaged"))?;
             *guard = Some(s);
         }
         let session = guard.as_mut().ok_or(bad)?;
