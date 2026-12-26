@@ -19,9 +19,13 @@ jobs:
       - run: pnpm --filter @finxan/desktop exec playwright install --with-deps chromium
       - run: pnpm test:ui
   native:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
+      - if: startsWith(matrix.os, 'ubuntu')
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libasound2-dev cmake clang
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: apps/desktop/src-tauri }
       - run: mkdir -p apps/desktop/dist && echo '<!doctype html>' > apps/desktop/dist/index.html

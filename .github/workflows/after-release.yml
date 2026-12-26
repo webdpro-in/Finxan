@@ -1,0 +1,11 @@
+# When a release is published or removed, builds the website again so its download buttons match.
+name: Update downloads
+on:
+  release: { types: [published, unpublished, deleted, edited] }
+permissions: { actions: write }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+        env: { GH_TOKEN: "${{ github.token }}", BRANCH: "${{ github.event.repository.default_branch }}" }

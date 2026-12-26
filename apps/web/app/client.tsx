@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Live } from "./live";
 import { CurrencyPick, show, sized, useCurrency } from "./money";
-import { BASE, RELEASE } from "./site";
+import { BASE } from "./site";
 
 /** Fixed so the page is the same when built and when opened. */
 const AS_OF = "2026-01-01";
@@ -123,20 +123,4 @@ export function Proof() {
   const c = useCurrency(), m = (amount: string) => ({ amount: sized(amount, c), currency: c, source: "assumed" as const });
   const list = [breakEvenUnits(m("390000"), m("450"), m("210"), c), moic(new D(sized("1000000", c)), new D(sized("3000000", c)), c), irr([{ date: "2020-01-01", amount: `-${sized("1000000", c)}` }, { date: "2025-01-01", amount: sized("3000000", c) }], c)];
   return <FormulaProvider><dl className="divide-y divide-line">{list.map((x) => <div key={x.id} className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 py-4 first:pt-0 last:pb-0"><dt className="font-medium">{x.label}</dt><dd className="text-xl font-semibold"><Num calc={x} /></dd><dd className="num col-span-2 mt-1 text-sm text-soft">{x.working}</dd></div>)}</dl></FormulaProvider>;
-}
-
-type OS = "mac" | "windows" | "linux";
-const NAMES: Record<OS, [string, string]> = { mac: ["Mac", "macOS 13.4 or later, Apple silicon (M1 or newer)"], windows: ["Windows", "Windows 10 or later"], linux: ["Linux", "AppImage, .deb or .rpm"] };
-const STEPS: Record<OS, [string, string][]> = {
-  mac: [["Open the download", "Double-click the finxan file in your Downloads folder."], ["Drag it to Applications", "Drop the finxan icon on the Applications folder."], ["Open finxan", "Your Mac asks once if you want to open it. Choose Open."]],
-  windows: [["Open the download", "Double-click the finxan installer in your Downloads folder."], ["Follow the installer", "Choose Next, then Install."], ["Open finxan", "Find it in the Start menu."]],
-  linux: [["Pick your package", "Use .deb for Ubuntu and Debian, .rpm for Fedora, or the AppImage anywhere."], ["Install it", "Open the package, or make the AppImage executable."], ["Open finxan", "Find it in your apps."]],
-};
-const detect = (): OS | null => { const u = navigator.userAgent; return /iPhone|iPad|Android/i.test(u) ? null : /Mac/i.test(u) ? "mac" : /Win/i.test(u) ? "windows" : /Linux|X11/i.test(u) ? "linux" : null; };
-export function Downloads() {
-  const os = useSyncExternalStore(() => () => {}, detect, () => null), [pick, setPick] = useState<OS | null>(null), at = pick ?? os ?? "mac", url = RELEASE.downloads[at];
-  return <div><div className="panel t-orange p-7 sm:p-10"><h1 className="headline text-4xl sm:text-6xl">Download finxan for {NAMES[at][0]}</h1><p className="mt-4 text-soft">{NAMES[at][1]}. Free during beta, with no account.</p>
-      {url ? <a href={url} className="cta cta-main mt-8">Download {RELEASE.version}<Icon name="next" /></a> : <div className="mt-8 max-w-[56ch] rounded-lg bg-surface p-5"><p className="font-semibold">Coming soon</p><p className="mt-1 text-soft">The installer isn&rsquo;t published yet. The demo runs the same calculations in your browser today.</p><Link href="/demo/" className="cta cta-main mt-4">Try the demo<Icon name="next" /></Link></div>}
-      <div className="mt-7"><Choice label="Other systems" value={at} onChange={setPick} options={(Object.keys(NAMES) as OS[]).map((o) => [o, NAMES[o][0]])} /></div>{os === null && <p className="mt-4 text-sm text-soft">finxan runs on computers. On a phone, use the demo.</p>}</div>
-    <h2 className="headline mt-16 text-3xl">How to install it</h2><ol className="mt-6 grid gap-4 md:grid-cols-3">{STEPS[at].map(([t, d], i) => <li key={t} className="card p-6"><span className="display text-3xl font-bold text-act">{i + 1}</span><p className="mt-3 font-semibold">{t}</p><p className="mt-1 text-soft">{d}</p></li>)}</ol></div>;
 }

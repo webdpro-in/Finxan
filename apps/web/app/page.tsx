@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Amount } from "./money";
 import { BASE } from "./site";
 import { CURRENCIES } from "@finxan/engine";
+import { DownloadButton } from "./download";
 import { Takeoff } from "./takeoff";
 import { Demo, ForWho, HeroPanel, Languages, Minis, Proof, Reveal, Story } from "./client";
 
@@ -59,6 +60,6 @@ export default function Home() {
 
     <section className="wrap grid gap-10 sec lg:grid-cols-[1fr_1.4fr]"><div><H note="All three dashboards, every calculation and PDF reports are included. You don’t need a card.">Free during beta.</H><p className="mt-5"><Link className="link" href="/pricing/">See pricing</Link></p></div><div className="border-t border-line">{FAQ.map(([q, a]) => <details key={q} className="group border-b border-line"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold [&::-webkit-details-marker]:hidden">{q}<Icon name="plus" className="shrink-0 transition-transform group-open:rotate-45" /></summary><p className="max-w-[62ch] pb-6 text-soft">{a}</p></details>)}</div></section>
 
-    <section className="wrap sec"><div className="panel relative grid min-h-[440px] content-end p-7 sm:p-12"><img src={`${BASE}/photos/office.webp`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /><div className="card relative max-w-[640px] !rounded-[24px] p-7 sm:p-10"><h2 className="headline max-w-[18ch] text-[2rem] sm:text-5xl">Have a money decision to make this week?</h2><Link href="/download/" className="cta cta-main mt-8">Download<Icon name="next" /></Link></div></div></section>
+    <section className="wrap sec"><div className="panel relative grid min-h-[440px] content-end p-7 sm:p-12"><img src={`${BASE}/photos/office.webp`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /><div className="card relative max-w-[640px] !rounded-[24px] p-7 sm:p-10"><h2 className="headline max-w-[18ch] text-[2rem] sm:text-5xl">Have a money decision to make this week?</h2><DownloadButton className="mt-8" icon name /></div></div></section>
   </>;
 }

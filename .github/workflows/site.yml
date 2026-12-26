@@ -17,6 +17,9 @@ jobs:
       - id: setup
         uses: actions/configure-pages@v5
       - run: pnpm install --frozen-lockfile
+      # The site offers only installers that are really published.
+      - run: node apps/web/scripts/release.mjs "$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
       - run: pnpm --filter @finxan/web build
         env: { NEXT_PUBLIC_BASE: "${{ steps.setup.outputs.base_path }}" }
       - uses: actions/upload-pages-artifact@v4

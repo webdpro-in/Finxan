@@ -3,6 +3,7 @@ import { Icon, cx } from "@finxan/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Laptop } from "./laptop";
+import { DownloadButton } from "./download";
 import { BASE } from "./site";
 
 /** Each stop on the way up: who it's for, what they learn, and the real screen that shows it. */
@@ -105,7 +106,7 @@ export function Takeoff() {
         <div data-l="left" className="layer" style={FIRST.left}><img src={cloud("cloud-1")} alt="" className="c-mid l" /></div><div data-l="front" className="layer" style={FIRST.front}><img src={cloud("cloud-near")} alt="" className="c-near a" /><img src={cloud("cloud-near")} alt="" className="c-near b" /></div></div>
       <div data-l="copy" className="wrap fly-copy" style={FIRST.copy}><h1 className="headline text-[clamp(2.35rem,min(5vw,8.4vh),4.6rem)]">See what a money decision does before you make it.</h1>
         <p className="mt-5 max-w-[42ch] text-lg text-soft">finxan is a private desktop app for founders, business owners and investors.</p>
-        <div className="mt-7 flex flex-wrap gap-3"><Link href="/download/" className="cta cta-main">Download<Icon name="next" /></Link><Link href="#try" className="cta cta-quiet">Try it here</Link></div><p className="mt-4 text-sm text-soft max-[899px]:hidden">Free during beta. No account needed.</p></div>
+        <div className="mt-7 flex flex-wrap gap-3"><DownloadButton icon name /><Link href="#try" className="cta cta-quiet">Try it here</Link></div><p className="mt-4 text-sm text-soft max-[899px]:hidden">Free during beta. No account needed.</p></div>
       <div className="wrap fly-say">{WHO.map((w, i) => <div key={w.id} data-l={`say${i}`} style={FIRST[`say${i}`]}><p className="text-lg font-semibold text-soft">{w.name}</p><h2 className="headline mt-2 text-[clamp(1.9rem,min(4vw,7vh),3.6rem)]">{w.title}</h2><p className="mt-4 max-w-[36ch] text-lg text-soft max-[899px]:mt-2 max-[899px]:text-base">{w.text}</p></div>)}</div>
       <div aria-hidden className="sky-art"><div data-l="top" className="layer" style={FIRST.top}><img src={cloud("cloud-near")} alt="" className="c-end a" /></div><div data-l="bottom" className="layer" style={FIRST.bottom}><img src={cloud("cloud-near")} alt="" className="c-end b" /></div><div data-l="haze" className="haze" style={FIRST.haze} /></div>
       <div data-l="tabs" className="fly-tabs" style={FIRST.tabs} role="group" aria-label="See finxan for">{WHO.map((w, i) => <button key={w.id} type="button" onClick={() => jump(i)} aria-pressed={(flying || still) && i === who}>{w.name}</button>)}</div>

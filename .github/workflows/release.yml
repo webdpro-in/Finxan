@@ -1,7 +1,8 @@
-# Builds signed installers as a DRAFT release. A person checks the draft and publishes it.
-# One-time setup is in docs/RELEASING.md. Signing keys live only in the "release" environment's secrets.
+# Builds the Mac, Windows and Linux installers as a DRAFT release. A person checks the draft and publishes it.
+# Setup is in docs/RELEASING.md. Signing keys live only in the "release" environment's secrets.
 name: Release
 on:
+  workflow_dispatch: # The "Run workflow" button on the Actions page.
   push: { tags: ["v*"] }
 permissions: { contents: read }
 jobs:
@@ -15,21 +16,18 @@ jobs:
         include:
           - { os: macos-latest, args: "--target aarch64-apple-darwin", targets: "aarch64-apple-darwin" } # The voice library has no ready-made Intel Mac build.
           - { os: windows-latest, args: "", targets: "" }
-          - { os: ubuntu-22.04, args: "", targets: "" }
+          - { os: ubuntu-24.04, args: "", targets: "" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check the signing setup
+      - if: startsWith(github.ref, 'refs/tags/')
+        name: Check the version
         shell: bash
-        env:
-          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          PUB: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
-          [ -n "$KEY" ] && [ -n "$PUB" ] || { echo "::error::Add the updater keys first. See docs/RELEASING.md"; exit 1; }
           v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match version $v"; exit 1; }
       - if: startsWith(matrix.os, 'ubuntu')
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libasound2-dev cmake
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libasound2-dev cmake clang
       - if: matrix.targets != ''
         run: rustup target add ${{ matrix.targets }}
       - uses: pnpm/action-setup@v6
@@ -38,14 +36,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: node apps/desktop/scripts/voice.mjs
-      - name: Turn on signed updates for this build
+      # The tests only need these files to exist. The build below makes the real ones.
+      - run: mkdir -p apps/desktop/dist packages/mcp/dist && echo "<!doctype html>" > apps/desktop/dist/index.html && touch packages/mcp/dist/finxan.mcpb
         shell: bash
-        env: { PUB: "${{ vars.TAURI_UPDATER_PUBKEY }}" }
-        run: |
-          node -e 'require("fs").writeFileSync("apps/desktop/src-tauri/release.conf.json", JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.PUB, endpoints: [`https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`] } } }))'
-      - uses: tauri-apps/tauri-action@v1
+      - run: cargo test --locked
+        working-directory: apps/desktop/src-tauri
+      # Every key is optional. Without the update keys the app has no updater. Without a certificate, people see a warning the first time.
+      - name: Use the signing keys that exist
+        id: keys
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUB: ${{ vars.TAURI_UPDATER_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -54,10 +55,26 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          node <<'JS'
+          const fs = require("fs"), e = process.env, updates = !!(e.PUB && e.TAURI_SIGNING_PRIVATE_KEY);
+          const build = { beforeBuildCommand: "pnpm --filter @finxan/mcp build && pnpm build" }; // pnpm is installed here, so corepack isn't needed.
+          fs.writeFileSync("apps/desktop/src-tauri/release.conf.json", JSON.stringify(updates ? { build, bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: e.PUB, endpoints: [`https://github.com/${e.GITHUB_REPOSITORY}/releases/latest/download/latest.json`] } } } : { build }));
+          fs.appendFileSync(e.GITHUB_OUTPUT, `updates=${updates}\n`);
+          if (!updates) console.log("::warning::No update keys, so this version can't update itself. See docs/RELEASING.md");
+          // An empty value would make the build try to use it, so only real ones are passed on. GitHub hides them in the log.
+          const apple = ["APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_SIGNING_IDENTITY", "APPLE_ID", "APPLE_PASSWORD", "APPLE_TEAM_ID"];
+          for (const k of [...(updates ? ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"] : []), ...(process.platform === "darwin" ? apple : [])]) if (e[k]) fs.appendFileSync(e.GITHUB_ENV, `${k}<<END_OF_KEY\n${e[k]}\nEND_OF_KEY\n`);
+          JS
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: finxan ${{ github.ref_name }}
+          tagName: v__VERSION__
+          releaseName: finxan __VERSION__
+          uploadUpdaterJson: ${{ steps.keys.outputs.updates }}
+          updaterJsonPreferNsis: true
           releaseDraft: true
           args: --config src-tauri/release.conf.json ${{ matrix.args }}
