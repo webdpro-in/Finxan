@@ -1,4 +1,4 @@
-import { formatDate, formatValue, type Calc, type Check } from "@finxan/engine";
+import { formatDate, formatValue, type Calc, type Check, type Read } from "@finxan/engine";
 import { Button, Icon, Num, Section, cx, type IconName } from "@finxan/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { today, useApp, type Todo, type Workspace } from "./model";
@@ -68,4 +68,11 @@ export function Checks({ items, go }: { items: Check[]; go: (p: string) => void 
 /** The answer to "which one?", judged only against what the person said matters. */
 export function Fit({ title, good, children, action }: { title: string; good: boolean; children: ReactNode; action?: ReactNode }) {
   return <div aria-live="polite" className={cx("card flex flex-col gap-2 !rounded-[18px] p-5", good ? "tile-green" : "tile-orange")}><p className="flex items-start gap-2.5 text-lg leading-snug font-semibold"><Icon name={good ? "check" : "warn"} className={cx("mt-0.5 shrink-0", good ? "text-good" : "text-warn")} />{title}</p><div className="space-y-1.5 text-sm">{children}</div>{action && <div className="mt-auto pt-2">{action}</div>}</div>;
+}
+
+const READ: Record<Read["tone"], [IconName, string, string]> = { good: ["check", "bg-good-wash text-good", "Good: "], watch: ["warn", "bg-warn-wash text-warn", "Watch: "], info: ["spark", "bg-act-wash text-act", ""] };
+/** Says in plain words what the numbers on a page mean. Each number still opens to its formula. */
+export function Meaning({ points, title = "What this means" }: { points: Read[]; title?: string }) {
+  if (!points.length) return null;
+  return <section aria-labelledby="means" className="card p-5"><h2 id="means" className="mb-3.5 text-[15px] font-semibold">{title}</h2><ul className={cx("grid gap-x-8 gap-y-4", points.length > 2 ? "@3xl:grid-cols-3" : points.length === 2 && "@3xl:grid-cols-2")}>{points.map((p) => { const [icon, tint, word] = READ[p.tone]; return <li key={p.id} className="flex gap-3"><span className={cx("grid size-8 shrink-0 place-items-center rounded-full", tint)}><Icon name={icon} size={16} /></span><p className="max-w-[52ch] pt-1 text-sm leading-relaxed">{word && <span className="sr-only">{word}</span>}{p.text.split(/(\{\d\}[.,:;]?)/).map((t, i) => { const n = /^\{(\d)\}(.?)$/.exec(t); return n ? <span key={i} className="whitespace-nowrap"><Num calc={p.calcs[+n[1]!]!} className="font-semibold" />{n[2]}</span> : t; })}</p></li>; })}</ul></section>;
 }

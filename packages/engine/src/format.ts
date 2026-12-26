@@ -42,6 +42,9 @@ export function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${+d!} ${MONTHS[+m! - 1]} ${y}`;
 }
+const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** For sentences, where "Dec 26" could be read as a day. */
+export const formatLongMonth = (iso: string): string => `${LONG[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 export const formatMonth = (iso: string): string => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(2, 4)}`;
 
 export function formatValue(value: Value, style: "short" | "full" = "short"): string {

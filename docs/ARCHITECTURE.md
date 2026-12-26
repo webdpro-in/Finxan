@@ -13,6 +13,7 @@ engine  <-  ui       <-  desktop and website
 - **Payment services share one interface**, `PaymentProvider`. Stripe can sync; Razorpay is CSV only.
 - **AI gets tools, not arithmetic.** It can ask the engine for a what-if, loan, break-even or returns result. Every number in a reply is compared with engine results and user input, and unknown numbers are flagged.
 - **finxan ranks, the person sets the goal.** `packages/engine/src/decide.ts` drops options that break the person's limits and orders the rest by what they said matters. The screens, the AI tools and the Claude add-on all use this one ranking. It covers funding rounds and business plans. For investments it only works out what a target would take, and never says buy, sell or hold.
+- **Pages explain themselves.** `packages/engine/src/read.ts` turns results into short sentences. Every number in a sentence is a `Calc` with its own formula, and a sentence is left out when a number is missing.
 - **What-if questions work without AI.** `packages/connect/src/whatif.ts` understands common English phrases with fixed rules, repeats what it understood, and gives up if any part is unclear.
 - **AI can draft changes, never save them.** `packages/connect/src/tasks.ts` turns a request into a list of checked steps. The panel shows old and new values, and only the Apply button writes them. The Claude add-on doesn't get these tools.
 - **The website is static files** and runs the same engine in the browser.

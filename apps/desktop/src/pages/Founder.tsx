@@ -1,10 +1,10 @@
-import { type Currency, D, addMonths, decideFounder, exitProceeds, founderChecks, formatMonth, formatValue, founderModel, hireImpact, type FounderGoal, type FounderScenario, type Hire, type Holder, type MoneyInput } from "@finxan/engine";
+import { type Currency, D, addMonths, decideFounder, exitProceeds, founderChecks, formatMonth, formatValue, founderModel, hireImpact, hiringRead, ownershipRead, type FounderGoal, type FounderScenario, type Hire, type Holder, type MoneyInput } from "@finxan/engine";
 import { Button, CashChart, Choice, Compare, Dialog, Donut, Empty, FounderOwnership, FounderSliders, MiniBars, MoneyCell, RowBars, MoneyField, Notice, Num, Section, Slider, TextField, Tile, founderHeadline, ownershipSlices, rangeFor, Grid } from "@finxan/ui";
 import { formatMoney } from "@finxan/engine";
 import { useMemo, useState } from "react";
 import { fundingPlan, newId, useApp, useWS, type Saved } from "../model";
 import { DEFAULT_GOAL } from "@finxan/connect";
-import { Checks, Fit, Lead, NextSteps, Questions, type Ask, RemoveButton, SinceLast } from "../parts";
+import { Checks, Fit, Lead, Meaning, NextSteps, Questions, type Ask, RemoveButton, SinceLast } from "../parts";
 
 type Go = { go: (p: string) => void };
 const useFounder = () => { const w = useWS("founder"); const r = useMemo(() => founderModel(w.ws.data, w.ws.plan, w.ws.currency), [w.ws.data, w.ws.plan, w.ws.currency]); return { ...w, r }; };
@@ -78,16 +78,16 @@ export function Funding() {
   const change = (id: string, patch: Partial<FounderScenario>) => set({ options: opts.map((o) => (o.id === id ? { ...o, plan: { ...o.plan, ...patch } } : o)) });
   const full = (p: FounderScenario) => fundingPlan(ws.plan, p);
   const seen = opts.map((o) => ({ id: o.id, name: o.name, r: founderModel(ws.data, full(o.plan), ws.currency) }));
+  const all = [...opts.map((o) => ({ ...o, plan: full(o.plan) })), { id: "none", name: "Don’t raise", plan: { ...ws.plan, raise: "0", poolPct: "0" } }], fit = decideFounder(ws.data, all, ws.goal ?? DEFAULT_GOAL, ws.currency);
   const add = () => set({ options: [...opts, { id: newId(), name: `Option ${opts.length + 1}`, plan: { ...ws.plan, raise: +ws.plan.raise > 0 ? ws.plan.raise : String(rg.raise / 5) } }] });
   return (
     <>
-      <Lead note="Each option uses your cash, growth and hiring plan. Set what matters to you, and finxan shows which one fits." actions={opts.length < 3 ? <Button icon="plus" onClick={add}>Add an option</Button> : undefined}>More money now usually means a smaller share later. Compare both sides.</Lead>
+      <Lead note="More money now usually means a smaller share later. Each option uses your cash, growth and hiring plan." actions={opts.length < 3 ? <Button icon="plus" onClick={add}>Add an option</Button> : undefined}>{!opts.length ? "What would a round cost you, and what would it buy?" : fit.best ? `${fit.best.name} fits your goal best.` : "No option here meets your goal yet."}</Lead>
       {!opts.length ? <Empty title="No funding options yet" action={<Button kind="main" onClick={add}>Add your first option</Button>}>Add up to three possible rounds to see runway and ownership next to each other.</Empty> : (
-        <><div className="grid gap-4 @3xl:grid-cols-3">{opts.map((o) => (
+        <><Goal options={all} /><div className="grid gap-4 @3xl:grid-cols-3">{opts.map((o) => (
           <Section key={o.id}><div className="mb-4 flex items-center gap-2"><input aria-label="Option name" value={o.name} maxLength={40} onChange={(e) => { const name = e.currentTarget.value; set({ options: opts.map((x) => (x.id === o.id ? { ...x, name } : x)) }); }} className="min-w-0 flex-1 rounded-sm bg-transparent py-0.5 text-[15px] font-semibold hover:bg-sunken" /><RemoveButton label={`Remove ${o.name}`} onClick={() => set({ options: opts.filter((x) => x.id !== o.id) })} /></div>
             <div className="space-y-4"><Slider label="Raise" value={o.plan.raise} onChange={(raise) => change(o.id, { raise })} min={0} max={rg.raise} step={rg.step} format={f} exact currency={ws.currency} /><Slider label="Pre-money" value={o.plan.preMoney} onChange={(preMoney) => change(o.id, { preMoney })} min={rg.step * 5} max={rg.pre} step={rg.step * 5} format={f} exact currency={ws.currency} /><Slider label="ESOP pool" value={o.plan.poolPct} onChange={(poolPct) => change(o.id, { poolPct })} min={0} max={25} step={0.5} format={(v) => `${v}%`} />
               <Choice hideLabel label={`ESOP pool in ${o.name}`} value={o.plan.poolMode} onChange={(poolMode) => change(o.id, { poolMode })} options={[["post", "Post-money"], ["pre", "Pre-money"]]} /><Button small onClick={() => setPlan({ ...ws.plan, raise: o.plan.raise, preMoney: o.plan.preMoney, poolPct: o.plan.poolPct, poolMode: o.plan.poolMode })}>Try in my plan</Button></div></Section>))}</div>
-          <Goal options={[...opts.map((o) => ({ ...o, plan: full(o.plan) })), { id: "none", name: "Don’t raise", plan: { ...ws.plan, raise: "0", poolPct: "0" } }]} />
           <div className="grid gap-4 @3xl:grid-cols-2"><Section title="How long cash lasts"><RowBars color="var(--c-orange)" rows={seen.map((x) => ({ id: x.id, name: x.name, calc: x.r.plan.runway }))} /></Section><Section title="How much you keep"><RowBars color="var(--c-blue)" rows={seen.map((x) => ({ id: x.id, name: x.name, calc: x.r.ownershipAfter }))} /></Section></div>
           <Section title="Side by side" note={SAME_EXIT}><Compare rows={FOUNDER_ROWS} columns={opts.map((o) => founderColumn({ ...o, plan: full(o.plan) }, ws.data, ws.currency))} /></Section></>
       )}
@@ -115,12 +115,13 @@ function Goal({ options }: { options: Saved<FounderScenario>[] }) {
 
 export function Hiring() {
   const { ws, setData, setPlan, r } = useFounder();
-  const hires = ws.data.hires;
+  const hires = ws.data.hires, read = hiringRead(ws.data, ws.plan, r, ws.currency);
   const change = (id: string, p: Partial<Hire>) => setData({ hires: hires.map((h) => (h.id === id ? { ...h, ...p } : h)) });
   const add = () => setData({ hires: [...hires, { id: newId(), role: "New role", monthlyCost: { amount: ws.plan.hireCost, currency: ws.currency, source: "assumed" }, count: 1, startMonth: 2 }] });
   return (
     <>
-      <Lead note="Use the full monthly cost to the company: salary, benefits, tax and equipment." actions={<Button kind="main" icon="plus" onClick={add}>Add a hire</Button>}>{hires.length ? founderHeadline(r) : "See what each hire does to your runway."}</Lead>
+      <Lead note="Use the full monthly cost to the company: salary, benefits, tax and equipment." actions={<Button kind="main" icon="plus" onClick={add}>Add a hire</Button>}>{read.head ?? "See what each hire does to your runway."}</Lead>
+      <Meaning points={read.points} />
       <Section title="Planned hires" note="Impact shows each hire on its own, against today’s pace.">
         {!hires.length ? <Empty title="No hires planned" action={<Button onClick={add}>Add a hire</Button>}>Add a role, its monthly cost and a start date. It then appears on your cash forecast.</Empty> : (
           <Grid min={820}><thead><tr><th>Role</th><th className="r">Cost a month, each</th><th>People</th><th>Starts</th><th className="r">Yearly cost</th><th className="r">Runway impact</th><th><span className="sr-only">Remove</span></th></tr></thead>
@@ -146,7 +147,8 @@ export function Ownership() {
   const own = r.ownershipAfter.value;
   return (
     <>
-      <Lead note="Use fully diluted shares, so the ESOP pool counts in full.">{r.round && own.kind === "percent" ? <>You own {Num1(r.ownershipNow)} now and {Num1(r.ownershipAfter)} after the round.</> : "Who owns the company today, and what an exit would pay you."}</Lead>
+      <Lead note="Count every share, including the ESOP pool set aside for employees. Investors call this fully diluted.">{r.round && own.kind === "percent" ? <>You own {Num1(r.ownershipNow)} now and {Num1(r.ownershipAfter)} after the round.</> : known(r) ? <>You own {Num1(r.ownershipNow)} of the company.</> : "Who owns the company today, and what an exit would pay you."}</Lead>
+      <Meaning points={ownershipRead(r, ws.plan, ws.currency)} />
       <Section title="Owners today" action={<Button small icon="plus" onClick={() => setData({ holders: [...hs, { id: newId(), name: "New owner", kind: "other", pct: { value: "0", source: "entered" } }] })}>Add owner</Button>}>
         <Grid min={560}><thead><tr><th>Name</th><th>Type</th><th>This is me</th><th className="r">Share, %</th><th><span className="sr-only">Remove</span></th></tr></thead><tbody>{hs.map((h) => (
           <tr key={h.id}><td><input aria-label="Owner name" className="field" value={h.name} maxLength={60} onChange={(e) => change(h.id, { name: e.currentTarget.value })} /></td><td><select aria-label={`Type for ${h.name}`} className="field w-32" value={h.kind} onChange={(e) => change(h.id, { kind: e.currentTarget.value as Holder["kind"] })}>{KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></td><td><input type="radio" name="me" aria-label={`${h.name} is me`} checked={!!h.me} onChange={() => setData({ holders: hs.map((x) => ({ ...x, me: x.id === h.id })) })} className="size-4 accent-[var(--act)]" /></td>
@@ -158,6 +160,7 @@ export function Ownership() {
     </>
   );
 }
+const known = (r: ReturnType<typeof founderModel>) => r.ownershipNow.value.kind === "percent";
 const Num1 = (c: Parameters<typeof Num>[0]["calc"]) => <Num calc={c} className="!font-semibold" />;
 
 function ExitTable({ own, currency, m, exit, onExit }: { own: string | null; currency: Currency; m: (a: string) => MoneyInput; exit: string; onExit: (v: string) => void }) {

@@ -1,6 +1,7 @@
 import { calc, f, ref } from "./calc";
 import { addMonths } from "./dates";
 import { founderModel, type FounderData, type FounderResult, type FounderScenario } from "./founder";
+import { roomToFall } from "./read";
 import type { HoldingResult, InvestorResult, InvestorScenario } from "./investor";
 import { D, money, percent, type Dec } from "./money";
 import { ownerModel, type OwnerData, type OwnerScenario } from "./owner";
@@ -97,9 +98,11 @@ export function investorChecks(r: InvestorResult): Check[] {
   if (below.length) out.push({ id: "below", title: below.length === 1 ? `${below[0]!.holding.company} is below what you paid` : `${below.length} companies are below what you paid`, why: "Going by the latest valuation.", calc: below.length === 1 ? { ...below[0]!.moic, label: "Times your money" } : partOf("below", "Part of what you hold", r, below), page: "holdings" });
   return out;
 }
-export function ownerChecks(data: OwnerData, r: ReturnType<typeof ownerModel>): Check[] {
+export function ownerChecks(data: OwnerData, r: ReturnType<typeof ownerModel>, simple = false): Check[] {
   const out: Check[] = [], late = data.receivables.filter((b) => b.due && b.due < data.asOf);
   if (r.cushion.value.kind === "money" && size(r.cushion).lt(0)) out.push({ id: "safety", title: "Cash falls below your safety level", why: "This is how far below it goes with your plan.", calc: r.cushion, page: "cashflow", urgent: true });
+  else if (r.cushion.value.kind === "money" && r.plan.expenses.value.kind === "money" && size(r.cushion).lt(size(r.plan.expenses).div(2))) out.push({ id: "thin", title: "You’re close to your safety level", why: "The room left is less than half of one month’s costs, so one late payment could use it up.", calc: r.cushion, page: "cashflow", urgent: true });
   if (late.length) out.push({ id: "late", title: late.length === 1 ? "One customer is late paying" : `${late.length} customers are late paying`, why: late.map((b) => b.party).join(", "), calc: calc("late", "Owed and late", "Sum of customer bills past their due date", () => { const v = money(late.reduce((t, b) => t.plus(/^\d+(\.\d+)?$/.test(b.amount.amount) ? b.amount.amount : 0), new D(0)), data.cash.currency); return { value: v, working: `${late.map((b) => f(money(new D(/^\d+(\.\d+)?$/.test(b.amount.amount) ? b.amount.amount : 0), b.amount.currency))).join(" + ")} = ${f(v)}`, inputs: late.map((b) => ref(b.party, { kind: "money", ...b.amount }, b.amount.source)), assumptions: [] }; }), page: "cashflow", urgent: true });
+  if (!simple) { const room = roomToFall(data, r); if (room.value.kind === "percent") out.push({ id: "room", title: "How far sales can fall", why: "Below this, you stop covering your costs.", calc: room, page: "profit", urgent: size(room).lt(15) }); }
   return out;
 }

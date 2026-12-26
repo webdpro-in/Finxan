@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Amount } from "./money";
 import { BASE } from "./site";
 import { CURRENCIES } from "@finxan/engine";
+import { Takeoff } from "./takeoff";
 import { Demo, ForWho, HeroPanel, Languages, Minis, Proof, Reveal, Story } from "./client";
 
 const HERE = ["Your numbers, scenarios and reports", "Every calculation", "Linked spreadsheets, read in place", "Keys, kept in your system keychain"];
@@ -24,17 +25,11 @@ const List = ({ icon, items }: { icon: IconName; items: string[] }) => <ul class
 
 export default function Home() {
   return <>
-    <section className="hero"><div className="wrap grid grid-cols-[minmax(0,1fr)] items-center gap-10 pt-10 pb-20 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-28">
-      <div><h1 className="headline text-[clamp(2.4rem,5.2vw,4.4rem)]">See what a money decision does before you make it.</h1>
-        <p className="mt-6 max-w-[44ch] text-lg text-soft">finxan is a private desktop app for founders, business owners and investors. Change one thing and see your cash, ownership and returns move.</p>
-        <div className="mt-8 flex flex-wrap gap-3"><Link href="/download/" className="cta cta-main">Download<Icon name="next" /></Link><Link href="#try" className="cta cta-quiet">Try it here</Link></div><p className="mt-5 text-sm text-soft">Free during beta. No account needed.</p></div>
-      <HeroPanel /></div>
-    </section>
+    <Takeoff />
 
-    <section className="wrap pt-20 sm:pt-28"><Reveal>
+    <section className="wrap pt-12 sm:pt-16"><Reveal>
       <div className="grid gap-5 lg:grid-cols-[1fr_2fr] lg:grid-rows-[auto_1fr] lg:gap-x-14"><Eyebrow>About finxan</Eyebrow><p className="lg:col-start-2 lg:row-span-2 lg:row-start-1 text-2xl leading-snug font-medium text-balance sm:text-[2.1rem]">finxan shows what a money decision does to your cash, your ownership and your returns. <span className="text-soft">Try it as often as you like, then decide.</span></p><p className="max-w-[34ch] text-soft max-lg:max-w-[52ch]">It&rsquo;s a desktop app, so your numbers stay with you. Every result opens to show its formula.</p></div>
-      <figure className="mt-12 sm:mt-14"><div className="panel h-[400px] sm:aspect-[1240/680] sm:h-auto"><img src={`${BASE}/photos/hills.webp`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-        <div className="shot">{(["light", "dark"] as const).map((t) => <img key={t} src={`${BASE}/app/founder-${t}.webp`} width={1320} height={800} loading="lazy" className={t} alt="The finxan app: when cash runs out, four what-if questions with their results, and sliders to try a change" />)}</div></div><figcaption className="mt-3 text-sm text-soft">The founder overview in finxan, with sample numbers.</figcaption></figure>
+      <figure className="mt-12 sm:mt-14"><div className="panel p-4 sm:p-10"><img src={`${BASE}/photos/hills.webp`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /><div className="relative ml-auto max-w-[620px]"><HeroPanel /></div></div><figcaption className="mt-3 text-sm text-soft">A working piece of finxan, with sample numbers.</figcaption></figure>
       <div className="mt-10 grid gap-8 border-y border-line py-8 lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-14"><div className="flex items-center gap-4"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-good text-surface"><Icon name="check" size={22} /></span><p><span className="block font-semibold">You make the decision</span><span className="text-soft">Set your goal, and finxan shows which option fits it.</span></p></div>
         <dl className="stats">{[["8", "languages it speaks"], ["54", "different voices"], ["0", "accounts to create"], ["100%", "of the maths works offline"]].map(([n, d]) => <div key={d} className="flex flex-col-reverse justify-end"><dt className="mt-1.5 text-[15px] leading-snug font-medium">{d}</dt><dd className="headline text-[2.6rem]">{n}</dd></div>)}</dl></div></Reveal></section>
 

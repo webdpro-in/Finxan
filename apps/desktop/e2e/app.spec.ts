@@ -517,3 +517,28 @@ test("a founder sets a goal, gets the option that fits, and can put it in the pl
   await fit.getByRole("button", { name: "Use in my plan" }).click();
   await expect(page.getByText("Larger round is now in your plan.")).toBeVisible();
 });
+
+test("every analysis page says what its numbers mean, and each number opens its formula", async ({ page }) => {
+  test.slow();
+  const roles = { Founder: ["Scenarios", "Hiring", "Ownership", "Reports"], "Business owner": ["Cash flow", "Profit", "Loans", "Pricing", "Reports"], Investor: ["Holdings", "Scenarios", "Exits", "Reports"] } as const;
+  for (const [role, pages] of Object.entries(roles)) {
+    await page.goto("/"); await page.evaluate(() => localStorage.clear());
+    await start(page, role as keyof typeof roles);
+    for (const p of pages) {
+      await page.getByRole("navigation").getByRole("button", { name: p, exact: true }).click();
+      const box = page.getByRole("region", { name: p === "Reports" ? "In short" : "What this means" });
+      await expect(box.getByRole("listitem").first(), `${role} ${p}`).toBeVisible();
+      await box.getByRole("button", { name: /Show formula/ }).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
+test("the pricing answer follows the slider", async ({ page }) => {
+  await start(page, "Business owner");
+  await page.getByRole("navigation").getByRole("button", { name: "Pricing" }).click();
+  await expect(page.locator("main")).toContainText("Raise prices 5% and you can lose up to 205 sales a month");
+  await page.getByLabel("Price change").fill("-10");
+  await expect(page.locator("main")).toContainText("Cut prices 10% and you need");
+});

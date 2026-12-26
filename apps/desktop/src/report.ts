@@ -1,7 +1,8 @@
-import { CURRENCIES, currencySymbol, founderModel, formatDate, formatMoney, formatValue, investorModel, ownerModel, D, type Calc, type Value } from "@finxan/engine";
+import { cashRead, founderChecks, holdingsRead, investorChecks, ownershipRead, profitRead, readText, type Check, type Read, CURRENCIES, currencySymbol, founderModel, formatDate, formatMoney, formatValue, investorModel, ownerModel, D, type Calc, type Value } from "@finxan/engine";
 import { jsPDF } from "jspdf";
 import { ROLE_NAME, today, type Workspace } from "./model";
 
+const plainNames = (c: Calc): Calc => ({ ...c, label: c.id === "moic" ? "Times your money (MOIC)" : c.id === "irr" ? "Yearly return (IRR)" : c.label });
 export interface ReportSection { title: string; results: Calc[] }
 export function reportSections(ws: Workspace): ReportSection[] {
   if (ws.role === "founder") {
@@ -14,7 +15,15 @@ export function reportSections(ws: Workspace): ReportSection[] {
     return [{ title: "Today", results: [r.cash, r.today.revenue, r.today.expenses, r.today.profit, r.today.margin, r.today.breakEven] }, { title: "With the plan", results: [r.plan.revenue, r.plan.expenses, r.plan.profit, r.plan.margin, r.plan.lowest, r.cushion, ...(r.newEmi ? [r.newEmi] : []), ...(r.newInterest ? [r.newInterest] : [])] }];
   }
   const r = investorModel(ws.data.holdings, ws.plan, ws.data.asOf, ws.currency);
-  return [{ title: "Portfolio today", results: [r.invested, r.value, r.estimated, r.realised, r.moic, r.irr] }, { title: "What-if exit", results: [r.exit.proceeds, r.exit.moic, r.exit.irr] }, { title: "Holdings", results: r.holdings.map((h) => ({ ...h.value, label: `${h.holding.company} (${h.holding.status})` })) }];
+  return [{ title: "Portfolio today", results: [r.invested, r.value, r.estimated, r.realised, plainNames(r.moic), plainNames(r.irr)] }, { title: "What-if exit", results: [r.exit.proceeds, plainNames(r.exit.moic), plainNames(r.exit.irr)] }, { title: "Holdings", results: r.holdings.map((h) => ({ ...h.value, label: `${h.holding.company} (${h.holding.status})` })) }];
+}
+
+const asRead = (c: Check): Read => ({ id: c.id, tone: c.urgent ? "watch" : "info", text: `${c.title}: ${c.calc.label[0]!.toLowerCase()}${c.calc.label.slice(1)} {0}.`, calcs: [c.calc] });
+/** The report's main points in plain words, before any table. */
+export function inShort(ws: Workspace): Read[] {
+  if (ws.role === "founder") { const r = founderModel(ws.data, ws.plan, ws.currency); return [...founderChecks(ws.data, ws.plan, r, ws.currency).map(asRead), ...ownershipRead(r, ws.plan, ws.currency)]; }
+  if (ws.role === "owner") { const r = ownerModel(ws.data, ws.plan, ws.currency); return [...profitRead(ws.data, r, ws.currency, !!ws.simple), ...cashRead(r, ws.currency)]; }
+  const r = investorModel(ws.data.holdings, ws.plan, ws.data.asOf, ws.currency); return [...investorChecks(r).map(asRead), ...holdingsRead(r).points.filter((p) => p.id === "best" || p.id === "worst")];
 }
 
 /** The PDF's built-in font has few currency signs and no typographic minus, so the rest are written as plain text. */
@@ -32,6 +41,7 @@ export function buildReport(ws: Workspace): ArrayBuffer {
   y = 62; write("finxan report", 11, { x: L + 40, tone: "#526071" }); y = 108;
   write(ws.name, 22, { bold: true, gap: 2 }); write(`${ROLE_NAME[ws.role]} workspace in ${ws.currency}. Created ${formatDate(today())} from numbers dated ${formatDate(ws.data.asOf)}.`, 10, { tone: "#526071", gap: 6 });
   if (ws.isSample) { pdf.setFillColor("#fdf0e3").rect(L, y - 4, W, 24, "F"); y += 11; write("SAMPLE DATA. These numbers are invented and describe no real company.", 10, { bold: true, tone: "#9a4700", x: L + 10, gap: 12 }); }
+  const short = inShort(ws); if (short.length) { y += 10; write("In short", 14, { bold: true, gap: 4 }); short.forEach((r) => write(`-  ${readText(r)}`, 10.5, { gap: 3 })); }
   const sections = reportSections(ws), notes = new Set<string>();
   for (const s of sections) {
     room(70); y += 10; write(s.title, 14, { bold: true, gap: 2 });
@@ -46,7 +56,7 @@ export function buildReport(ws: Workspace): ArrayBuffer {
   room(80); y += 12; write("Numbers used, and where they came from", 14, { bold: true, gap: 4 });
   for (const [k, source] of used) { const [label, v] = k.split("|") as [string, string]; room(16); const at = y; pdf.setFont("helvetica", "normal").setFontSize(9); color("#14202c"); pdf.text(plain(v), 440, at, { align: "right" }); color("#526071"); pdf.text(source, R, at, { align: "right" }); write(label, 9, { width: 280, gap: 2 }); }
   room(80); y += 12; write("What these results assume", 14, { bold: true, gap: 4 }); notes.forEach((n) => write(`-  ${n}`, 9, { gap: 2 }));
-  room(60); y += 10; write("Calculated by finxan from the inputs shown. This is not financial, tax or investment advice.", 9, { tone: "#526071" });
+  room(26); y += 10; write("Calculated by finxan from the inputs shown. This is not financial, tax or investment advice.", 9, { tone: "#526071" });
   const pages = pdf.getNumberOfPages(); for (let i = 1; i <= pages; i++) { pdf.setPage(i).setFontSize(8.5); pdf.setFont("helvetica", "normal"); color("#526071"); pdf.text(`${plain(ws.name)}, page ${i} of ${pages}`, R, 812, { align: "right" }); }
   return pdf.output("arraybuffer");
 }

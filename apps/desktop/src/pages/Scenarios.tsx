@@ -1,8 +1,8 @@
-import { decideOwner, formatValue } from "@finxan/engine";
+import { compareRead, decideOwner, formatValue } from "@finxan/engine";
 import { Button, Choice, Compare, Empty, Notice, Num, Section, type CompareColumn } from "@finxan/ui";
 import { useState } from "react";
 import { hasNumbers, newId, useApp, useWS, type OwnerWS, type Saved, type Workspace } from "../model";
-import { Fit, Lead, RemoveButton } from "../parts";
+import { Fit, Lead, Meaning, RemoveButton } from "../parts";
 import { SAME_EXIT, FOUNDER_ROWS, founderColumn } from "./Founder";
 import { INVESTOR_ROWS, investorColumn } from "./Investor";
 import { ownerColumn, ownerRows } from "./Owner";
@@ -29,8 +29,10 @@ export function Scenarios({ go }: { go: (p: string) => void }) {
   const put = (scenarios: Saved<unknown>[]) => update((w) => ({ ...w, scenarios }) as Workspace);
   const save = () => { const s = { id: newId(), name: `${word === "plan" ? "Plan" : "Scenario"} ${list.length + 1}`, plan: ws.plan }; put([...list, s]); if (picked.length < 3) setPicked([...picked, s.id]); };
   const cols = picked.flatMap((id) => column(ws, id) ?? []);
+  const read = compareRead(ws.role, cols);
   return <>
-    <Lead note={`Saved ${word}s keep their settings but always use your latest numbers.`} actions={<Button kind="main" icon="plus" disabled={!hasNumbers(ws)} onClick={save}>Save current {word}</Button>}>Put up to three {word}s next to each other.</Lead>
+    <Lead note={`Saved ${word}s keep their settings but always use your latest numbers.`} actions={<Button kind="main" icon="plus" disabled={!hasNumbers(ws)} onClick={save}>Save current {word}</Button>}>{read.head ?? `Put up to three ${word}s next to each other.`}</Lead>
+    <Meaning points={read.points} />
     {!list.length ? <Empty title={`No saved ${word}s`} action={<Button onClick={() => go("overview")}>Go to Overview</Button>}>Move the sliders on the Overview page until you have something worth keeping, then save it here.</Empty> : <>
       {ws.role === "owner" && <OwnerFit ws={ws} />}
       <Section title={`Saved ${word}s`} note="Choose which ones to compare."><ul className="divide-y divide-line">{list.map((s) => { const on = picked.includes(s.id); return <li key={s.id} className="flex items-center gap-3 py-2"><input type="checkbox" aria-label={`Compare ${s.name}`} checked={on} disabled={!on && picked.length >= 3} onChange={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="size-4 accent-[var(--act)]" /><input aria-label={`Name for ${s.name}`} value={s.name} maxLength={50} onChange={(e) => { const name = e.currentTarget.value; put(list.map((x) => (x.id === s.id ? { ...x, name } : x))); }} className="min-w-0 flex-1 rounded-sm bg-transparent px-1.5 py-1 text-sm font-medium hover:bg-sunken" /><Button small onClick={() => { update((w) => ({ ...w, plan: s.plan }) as Workspace); go("overview"); }}>Open</Button><RemoveButton label={`Delete ${s.name}`} onClick={() => { put(list.filter((x) => x.id !== s.id)); setPicked(picked.filter((x) => x !== s.id)); }} /></li>; })}</ul></Section>
