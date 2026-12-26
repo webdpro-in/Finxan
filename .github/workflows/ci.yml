@@ -34,5 +34,8 @@ jobs:
       - uses: actions/cache@v5
         with: { path: apps/desktop/src-tauri/voice, key: "voice-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/voice*') }}" }
       - run: node apps/desktop/scripts/voice.mjs
-      - run: cargo test --locked
+      # One at a time, so a crash shows which test caused it. A failure also shows its last lines on the run's page.
+      - run: |
+          cargo test --locked -- --test-threads=1 2>&1 | tee test.log || {
+            echo "::error::$(grep -vE '^ *(Compiling|Downloaded)|\.\.\. ok$' test.log | tail -40 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
         working-directory: apps/desktop/src-tauri
