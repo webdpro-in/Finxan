@@ -39,7 +39,7 @@ jobs:
       # The tests only need these files to exist. The build below makes the real ones.
       - run: mkdir -p apps/desktop/dist packages/mcp/dist && echo "<!doctype html>" > apps/desktop/dist/index.html && touch packages/mcp/dist/finxan.mcpb
         shell: bash
-      - run: cargo test --locked
+      - run: cargo test --locked -- --test-threads=1
         working-directory: apps/desktop/src-tauri
       # Every key is optional. Without the update keys the app has no updater. Without a certificate, people see a warning the first time.
       - name: Use the signing keys that exist
