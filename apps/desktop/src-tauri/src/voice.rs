@@ -84,6 +84,10 @@ impl Voice {
             ])
             .map_err(err(bad))?;
         let (_, wave) = out[0].try_extract_tensor::<f32>().map_err(err(bad))?;
+        // A smaller model once lost its sound on M1 Macs. An error is better than silence.
+        if wave.iter().any(|x| !x.is_finite()) {
+            return Err(bad.into());
+        }
         Ok(wave.to_vec())
     }
 
