@@ -1,14 +1,16 @@
 "use client";
 import { Icon, Choice, cx } from "@finxan/ui";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { NONE, readDevice, type Device } from "./device";
+import { current, follow, install, offer } from "./install";
 import { BASE, RELEASE, SIGNED, filesFor, type Installer, type OS, type Phone } from "./site";
 
 const isPhone = (os: string | null): os is Phone => os === "iphone" || os === "android";
 
 let found: Device | undefined;
 export const useDevice = () => useSyncExternalStore(() => () => {}, () => (found ??= readDevice(navigator.userAgent, navigator.maxTouchPoints)), () => NONE);
+const useInstall = () => { const d = useDevice(); useEffect(() => { if (d.os === "android") offer(); }, [d]); return useSyncExternalStore(follow, current, () => "no" as const); };
 const best = (d: Device, os = d.os): Installer | undefined => { if (!os || isPhone(os)) return; const all = filesFor(os); return (os === "linux" && d.linux && all.find((f) => f.kind === d.linux)) || all[0]; };
 const started = new Set<() => void>(); let saved: string | null = null;
 const mark = (url: string | null) => { saved = url; started.forEach((f) => f()); };
@@ -19,10 +21,11 @@ const NAMES: Record<OS | Phone, [string, string]> = { iphone: ["iPhone", "iPhone
 const FILE: Record<Installer["kind"], [string, string]> = { dmg: [".dmg", "Mac disk image"], exe: [".exe", "Installer for most people"], msi: [".msi", "For company-managed computers"], appimage: [".AppImage", "Runs on most systems, nothing to install"], deb: [".deb", "Ubuntu, Debian and Mint"], rpm: [".rpm", "Fedora and openSUSE"] };
 const size = (n: number) => `${Math.round(n / 1e6)} MB`;
 
-/** Downloads the right file for this computer in one click, then shows how to install it. Phones and unknown systems go to the download page. */
+/** Downloads the right file for this computer in one click, then shows how to install it. Android opens its install box, and an iPhone goes straight to its guide. */
 export function DownloadButton({ className, icon, name, quiet }: { className?: string; icon?: boolean; name?: boolean; quiet?: boolean }) {
-  const d = useDevice(), file = best(d);
-  return <Link href="/download/" onClick={() => file && save(file.url)} className={cx("cta", quiet ? "cta-quiet" : "cta-main", className)}>Download{name && d.os && ` for ${NAMES[d.os][0]}`}{icon && <Icon name="next" />}</Link>;
+  const d = useDevice(), file = best(d), ready = useInstall();
+  const tap = (e: MouseEvent) => { if (file) return save(file.url); if (ready === "ready") { e.preventDefault(); void install(); } else if (isPhone(d.os) && ready === "no") { e.preventDefault(); location.assign(`${BASE}/phone/`); } };
+  return <Link href="/download/" onClick={tap} className={cx("cta", quiet ? "cta-quiet" : "cta-main", className)}>Download{name && d.os && ` for ${NAMES[d.os][0]}`}{icon && <Icon name="next" />}</Link>;
 }
 
 const STEPS: Record<OS, [string, string][]> = {
@@ -41,12 +44,12 @@ function PhoneFacts() {
 }
 
 export function Downloads() {
-  const d = useDevice(), last = useSaved(), [pick, setPick] = useState<OS | Phone | null>(null), os = pick ?? d.os ?? "mac", files = isPhone(os) ? [] : filesFor(os), main = best(d, os), rest = files.filter((f) => f !== main), begun = files.find((f) => f.url === last);
+  const d = useDevice(), last = useSaved(), adding = useInstall(), [pick, setPick] = useState<OS | Phone | null>(null), os = pick ?? d.os ?? "mac", files = isPhone(os) ? [] : filesFor(os), main = best(d, os), rest = files.filter((f) => f !== main), begun = files.find((f) => f.url === last);
   const [ready, setReady] = useState(false), away = ready && d === NONE && !pick; useEffect(() => setReady(true), []);
   const link = (f: Installer) => ({ href: f.url, download: "", onClick: () => mark(f.url) });
-  return <div><div className="panel t-orange p-7 sm:p-10"><h1 className="headline text-4xl sm:text-6xl">{away ? "Choose your device" : isPhone(os) ? `finxan for ${NAMES[os][0]}` : begun ? "Your download has started" : `Download finxan for ${NAMES[os][0]}`}</h1>
-      <p className="mt-4 max-w-[60ch] text-soft" role="status">{away ? "finxan runs on Mac, Windows, Linux, iPhone and Android. You can also try the demo here." : isPhone(os) ? (os === d.os ? "Add it to your home screen in under a minute. It opens like any other app, works offline and keeps your numbers on your phone." : <>Open this page on your {os === "iphone" ? "iPhone or iPad" : "Android phone"} and choose Download. It adds finxan to the home screen, where it works offline.</>) : begun ? <>If nothing happened, <a {...link(begun)} className="font-semibold text-act underline underline-offset-4">download it again</a>. It&rsquo;s {size(begun.size)}, so it can take a few minutes.</> : <>{NAMES[os][1]}. Free during beta, with no account.</>}</p>
-      {away ? <Link href="/demo/" className="cta cta-main mt-8">Try the demo<Icon name="next" /></Link> : isPhone(os) ? os === d.os && <a href={`${BASE}/phone/`} className="cta cta-main mt-8">Get finxan for {NAMES[os][0]}<Icon name="next" /></a> : main ? !begun && <a {...link(main)} className="cta cta-main mt-8">Download for {NAMES[os][0]}<span className="font-normal opacity-90">{FILE[main.kind][0]}, {size(main.size)}</span></a>
+  return <div><div className="panel t-orange p-7 sm:p-10"><h1 className="headline text-4xl sm:text-6xl">{away ? "Choose your device" : isPhone(os) ? (adding === "done" && os === d.os ? "finxan is on its way" : `finxan for ${NAMES[os][0]}`) : begun ? "Your download has started" : `Download finxan for ${NAMES[os][0]}`}</h1>
+      <p className="mt-4 max-w-[60ch] text-soft" role="status">{away ? "finxan runs on Mac, Windows, Linux, iPhone and Android. You can also try the demo here." : isPhone(os) ? (os === d.os ? adding === "done" ? "Your phone is adding it. Open it from your home screen or app list." : "Add it to your home screen in under a minute. It opens like any other app, works offline and keeps your numbers on your phone." : <>Open this page on your {os === "iphone" ? "iPhone or iPad" : "Android phone"} and choose Download. It adds finxan to the home screen, where it works offline.</>) : begun ? <>If nothing happened, <a {...link(begun)} className="font-semibold text-act underline underline-offset-4">download it again</a>. It&rsquo;s {size(begun.size)}, so it can take a few minutes.</> : <>{NAMES[os][1]}. Free during beta, with no account.</>}</p>
+      {away ? <Link href="/demo/" className="cta cta-main mt-8">Try the demo<Icon name="next" /></Link> : isPhone(os) ? os === d.os && (adding === "done" ? null : adding === "ready" ? <button type="button" onClick={() => void install()} className="cta cta-main mt-8">Install finxan</button> : <a href={`${BASE}/phone/`} className="cta cta-main mt-8">Get finxan for {NAMES[os][0]}<Icon name="next" /></a>) : main ? !begun && <a {...link(main)} className="cta cta-main mt-8">Download for {NAMES[os][0]}<span className="font-normal opacity-90">{FILE[main.kind][0]}, {size(main.size)}</span></a>
         : <div className="mt-8 max-w-[56ch] rounded-lg bg-surface p-5"><p className="font-semibold">Coming soon</p><p className="mt-1 text-soft">The {NAMES[os][0]} installer isn&rsquo;t published yet. The demo runs the same calculations in your browser today.</p><Link href="/demo/" className="cta cta-main mt-4">Try the demo<Icon name="next" /></Link></div>}
       <div className="mt-7"><Choice label={away ? "Get finxan for" : "Other devices"} value={(away ? null : os) as OS} onChange={setPick} options={(["mac", "windows", "linux", "iphone", "android"] as const).map((o) => [o, NAMES[o][0]])} /></div></div>
     {isPhone(os) && !away && <PhoneFacts />}

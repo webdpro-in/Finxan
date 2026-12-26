@@ -18,11 +18,31 @@ test.beforeAll(async () => {
 test.afterAll(() => { server?.closeAllConnections(); server?.close(); });
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-test("an iPhone gets steps to add finxan to the home screen", async ({ browser }) => {
-  const p = await (await browser.newContext({ userAgent: IPHONE, viewport: { width: 390, height: 844 } })).newPage();
+test("each phone browser gets the steps that fit it", async ({ browser }) => {
+  const at = async (userAgent: string) => { const p = await (await browser.newContext({ userAgent, viewport: { width: 390, height: 664 } })).newPage(); await p.goto(url); return p; };
+  const old = await at(IPHONE);
+  await expect(old.getByRole("heading", { name: "Add finxan to your home screen" })).toBeVisible();
+  await expect(old.getByText("Tap Share at the bottom of the screen.")).toBeVisible();
+  await expect(old.getByText("Choose Add to Home Screen, then Add.")).toBeVisible();
+  const fresh = await at(IPHONE.replace("Version/18.0", "Version/26.1"));
+  await expect(fresh.getByText("Tap the three dots beside the address bar.")).toBeVisible();
+  const chrome = await at(IPHONE.replace("Version/18.0", "CriOS/140.0"));
+  await expect(chrome.getByText("Tap Share, beside the address bar.")).toBeVisible();
+  // A link opened from a post lands inside the LinkedIn app, which can't add anything.
+  const inside = await at("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [LinkedInApp]/9.30");
+  await expect(inside.getByRole("heading", { name: "Open this page in Safari" })).toBeVisible();
+  await expect(inside.getByRole("button", { name: "Copy link" })).toBeVisible();
+  const android = await at("Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0 Mobile Safari/537.36");
+  await expect(android.getByRole("heading", { name: "Open this page in Chrome" })).toBeVisible();
+});
+
+test("Android gets one Install button", async ({ browser }) => {
+  const p = await (await browser.newContext({ userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36", viewport: { width: 390, height: 844 } })).newPage();
   await p.goto(url);
-  await expect(p.getByRole("heading", { name: "Add finxan to your home screen" })).toBeVisible();
-  await expect(p.getByText("Choose Add to Home Screen, then Add.")).toBeVisible();
+  // Stands in for the phone's own box, which a test can't press.
+  await p.evaluate(() => { const e = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => ({ outcome: "accepted" }) }); dispatchEvent(e); });
+  await p.getByRole("button", { name: "Install finxan" }).click();
+  await expect(p.getByRole("heading", { name: "finxan is on its way" })).toBeVisible();
 });
 
 test("the phone version keeps numbers and opens with no internet", async ({ page, context }) => {

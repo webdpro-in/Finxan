@@ -3,3 +3,7 @@
 @import "@fontsource-variable/bricolage-grotesque/wdth.css";
 @import "@finxan/ui/theme.css";
 @source "../../../packages/ui/src";
+
+/* The arrow that points at the phone browser button to press. */
+@media (prefers-reduced-motion: no-preference) { .nudge { animation: nudge 1.1s ease-in-out infinite alternate; } }
+@keyframes nudge { to { transform: translateY(6px); } }
