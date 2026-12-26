@@ -1,9 +1,10 @@
-import { type Currency, D, addMonths, exitProceeds, formatMonth, formatValue, founderModel, hireImpact, type FounderScenario, type Hire, type Holder, type MoneyInput } from "@finxan/engine";
+import { type Currency, D, addMonths, decideFounder, exitProceeds, founderChecks, formatMonth, formatValue, founderModel, hireImpact, type FounderGoal, type FounderScenario, type Hire, type Holder, type MoneyInput } from "@finxan/engine";
 import { Button, CashChart, Choice, Compare, Dialog, Donut, Empty, FounderOwnership, FounderSliders, MiniBars, MoneyCell, RowBars, MoneyField, Notice, Num, Section, Slider, TextField, Tile, founderHeadline, ownershipSlices, rangeFor, Grid } from "@finxan/ui";
 import { formatMoney } from "@finxan/engine";
 import { useMemo, useState } from "react";
-import { newId, useApp, useWS, type Saved } from "../model";
-import { Lead, NextSteps, Questions, type Ask, RemoveButton, SinceLast } from "../parts";
+import { fundingPlan, newId, useApp, useWS, type Saved } from "../model";
+import { DEFAULT_GOAL } from "@finxan/connect";
+import { Checks, Fit, Lead, NextSteps, Questions, type Ask, RemoveButton, SinceLast } from "../parts";
 
 type Go = { go: (p: string) => void };
 const useFounder = () => { const w = useWS("founder"); const r = useMemo(() => founderModel(w.ws.data, w.ws.plan, w.ws.currency), [w.ws.data, w.ws.plan, w.ws.currency]); return { ...w, r }; };
@@ -21,7 +22,7 @@ export function Overview({ go }: Go) {
   return (
     <>
       <Lead note={r.plan.turnsPositive ? `Revenue covers expenses from month ${r.plan.turnsPositive}. Select any number to see how it was worked out.` : "Select any number to see how it was worked out."} actions={<><Button icon="edit" onClick={() => setEdit(true)}>Edit numbers</Button><Button kind="main" onClick={() => go("funding")}>Compare funding options</Button></>}>{founderHeadline(r)}</Lead>
-      <Questions plan={ws.plan} setPlan={setPlan} asks={(mine) => [{ name: "Revenue stops growing", icon: "profit", change: { growthPct: "0" } }, { name: "We hire 2 more people", icon: "hiring", change: { extraHires: String(+mine.extraHires + 2) } }, ...(+mine.raise > 0 ? [{ name: "The round closes 6 months later", icon: "funding", change: { closeMonth: String(Math.min(24, +mine.closeMonth + 6)) } }, { name: "We don’t raise", icon: "shield", change: { raise: "0", poolPct: "0" } }] as Ask<FounderScenario>[] : [])]} result={(p) => ({ ...founderModel(ws.data, p, ws.currency).plan.runway, label: "Runway" })} />
+      <Checks go={go} items={founderChecks(ws.data, ws.plan, r, ws.currency)} />
       <NextSteps go={go} />
       <SinceLast results={[r.today.runway, r.today.netBurn, r.ownershipNow]} />
       <div className="grid gap-4 @3xl:grid-cols-12">
@@ -40,6 +41,7 @@ export function Overview({ go }: Go) {
           <Donut parts={slices.map((s) => ({ id: s.id, name: s.name, calc: s[side], color: s.color }))} center={<><span className="display text-3xl font-bold">{formatValue(me.value)}</span><span className="text-[13px] text-soft">is yours</span></>} note={r.round ? "The new investor and the ESOP pool take a share from everyone else." : undefined} /></Section>
         <Section title="The next 12 months" note="With this plan." className="@3xl:col-span-6"><div className="grid gap-6 @xl:grid-cols-2"><MiniBars label="Money out" rows={bars("moneyOut")} color="var(--c-blue)" /><MiniBars label="Cash left" rows={bars("closing")} color="var(--c-green)" /></div></Section>
       </div>
+      <Questions plan={ws.plan} setPlan={setPlan} asks={(mine) => [{ name: "Revenue stops growing", icon: "profit", change: { growthPct: "0" } }, { name: "We hire 2 more people", icon: "hiring", change: { extraHires: String(+mine.extraHires + 2) } }, ...(+mine.raise > 0 ? [{ name: "The round closes 6 months later", icon: "funding", change: { closeMonth: String(Math.min(24, +mine.closeMonth + 6)) } }, { name: "We don’t raise", icon: "shield", change: { raise: "0", poolPct: "0" } }] as Ask<FounderScenario>[] : [])]} result={(p) => ({ ...founderModel(ws.data, p, ws.currency).plan.runway, label: "Runway" })} />
       {ws.scenarios.length > 0 && <Section title="Saved scenarios" action={<Button small kind="ghost" onClick={() => go("scenarios")}>Open scenarios</Button>}><Compare columns={ws.scenarios.slice(0, 3).map((s) => founderColumn(s, ws.data, ws.currency))} rows={FOUNDER_ROWS} /></Section>}
       {edit && <Numbers onClose={() => setEdit(false)} />}
     </>
@@ -74,23 +76,41 @@ export function Funding() {
   const opts = ws.options;
   const f = (v: string) => formatMoney(new D(v || 0), ws.currency), rg = rangeFor(ws.currency);
   const change = (id: string, patch: Partial<FounderScenario>) => set({ options: opts.map((o) => (o.id === id ? { ...o, plan: { ...o.plan, ...patch } } : o)) });
-  const full = (p: FounderScenario) => ({ ...p, growthPct: ws.plan.growthPct, extraHires: ws.plan.extraHires, hireCost: ws.plan.hireCost, closeMonth: ws.plan.closeMonth, exitValue: ws.plan.exitValue });
+  const full = (p: FounderScenario) => fundingPlan(ws.plan, p);
   const seen = opts.map((o) => ({ id: o.id, name: o.name, r: founderModel(ws.data, full(o.plan), ws.currency) }));
   const add = () => set({ options: [...opts, { id: newId(), name: `Option ${opts.length + 1}`, plan: { ...ws.plan, raise: +ws.plan.raise > 0 ? ws.plan.raise : String(rg.raise / 5) } }] });
   return (
     <>
-      <Lead note="Each option uses your cash, growth and hiring plan. finxan shows the trade-offs and doesn’t rank them." actions={opts.length < 3 ? <Button icon="plus" onClick={add}>Add an option</Button> : undefined}>More money now usually means a smaller share later. Compare both sides.</Lead>
+      <Lead note="Each option uses your cash, growth and hiring plan. Set what matters to you, and finxan shows which one fits." actions={opts.length < 3 ? <Button icon="plus" onClick={add}>Add an option</Button> : undefined}>More money now usually means a smaller share later. Compare both sides.</Lead>
       {!opts.length ? <Empty title="No funding options yet" action={<Button kind="main" onClick={add}>Add your first option</Button>}>Add up to three possible rounds to see runway and ownership next to each other.</Empty> : (
         <><div className="grid gap-4 @3xl:grid-cols-3">{opts.map((o) => (
           <Section key={o.id}><div className="mb-4 flex items-center gap-2"><input aria-label="Option name" value={o.name} maxLength={40} onChange={(e) => { const name = e.currentTarget.value; set({ options: opts.map((x) => (x.id === o.id ? { ...x, name } : x)) }); }} className="min-w-0 flex-1 rounded-sm bg-transparent py-0.5 text-[15px] font-semibold hover:bg-sunken" /><RemoveButton label={`Remove ${o.name}`} onClick={() => set({ options: opts.filter((x) => x.id !== o.id) })} /></div>
             <div className="space-y-4"><Slider label="Raise" value={o.plan.raise} onChange={(raise) => change(o.id, { raise })} min={0} max={rg.raise} step={rg.step} format={f} exact currency={ws.currency} /><Slider label="Pre-money" value={o.plan.preMoney} onChange={(preMoney) => change(o.id, { preMoney })} min={rg.step * 5} max={rg.pre} step={rg.step * 5} format={f} exact currency={ws.currency} /><Slider label="ESOP pool" value={o.plan.poolPct} onChange={(poolPct) => change(o.id, { poolPct })} min={0} max={25} step={0.5} format={(v) => `${v}%`} />
               <Choice hideLabel label={`ESOP pool in ${o.name}`} value={o.plan.poolMode} onChange={(poolMode) => change(o.id, { poolMode })} options={[["post", "Post-money"], ["pre", "Pre-money"]]} /><Button small onClick={() => setPlan({ ...ws.plan, raise: o.plan.raise, preMoney: o.plan.preMoney, poolPct: o.plan.poolPct, poolMode: o.plan.poolMode })}>Try in my plan</Button></div></Section>))}</div>
+          <Goal options={[...opts.map((o) => ({ ...o, plan: full(o.plan) })), { id: "none", name: "Don’t raise", plan: { ...ws.plan, raise: "0", poolPct: "0" } }]} />
           <div className="grid gap-4 @3xl:grid-cols-2"><Section title="How long cash lasts"><RowBars color="var(--c-orange)" rows={seen.map((x) => ({ id: x.id, name: x.name, calc: x.r.plan.runway }))} /></Section><Section title="How much you keep"><RowBars color="var(--c-blue)" rows={seen.map((x) => ({ id: x.id, name: x.name, calc: x.r.ownershipAfter }))} /></Section></div>
-          <Section title="Side by side"><Compare rows={FOUNDER_ROWS} columns={opts.map((o) => founderColumn({ ...o, plan: full(o.plan) }, ws.data, ws.currency))} /></Section></>
+          <Section title="Side by side" note={SAME_EXIT}><Compare rows={FOUNDER_ROWS} columns={opts.map((o) => founderColumn({ ...o, plan: full(o.plan) }, ws.data, ws.currency))} /></Section></>
       )}
       <Notice><strong>Pre-money or post-money pool?</strong> A 10% post-money pool is 10% of the company after the round, and existing owners give up all of it. A 10% pre-money pool is 10% before the round, so the new investor dilutes it too.</Notice>
     </>
   );
+}
+
+/** Raising is meant to make the company worth more, so exit rows at one price would flatter "no round" without this note. */
+export const SAME_EXIT = "The exit row assumes the company sells for the same price every time. A round is meant to raise that price, so don’t judge by this row alone.";
+
+function Goal({ options }: { options: Saved<FounderScenario>[] }) {
+  const { ws, set, setPlan } = useWS("founder"), { say } = useApp(), goal = ws.goal ?? DEFAULT_GOAL, put = (g: Partial<FounderGoal>) => set({ goal: { ...goal, ...g } });
+  const d = useMemo(() => decideFounder(ws.data, options, goal, ws.currency), [ws.data, options, goal, ws.currency]), top = d.list[0]!, [cash, own] = top.results as [typeof top.results[0], typeof top.results[0]];
+  const other = d.list.slice(1).find((v) => v.misses.length || v.meets), names = { cash: `cash lasts less than ${goal.months} months`, share: `you keep less than ${goal.share}%` } as Record<string, string>;
+  const pick = options.find((o) => o.id === top.id)!, before = ws.plan;
+  return <Section title="Which one fits you?" note="You set the goal. finxan checks every option against it, including not raising."><div className="grid gap-6 @3xl:grid-cols-2"><div className="space-y-5">
+    <Choice label="What matters more?" value={goal.first} onChange={(first) => put({ first })} options={[["cash", "Cash lasting longer"], ["share", "Keeping more of it"]]} />
+    <Slider label="Cash must last at least" value={goal.months} onChange={(months) => put({ months })} min={0} max={48} step={1} format={(v) => `${v} months`} hint="Many founders aim for 18 to 24 months after a round." /><Slider label="I want to keep at least" value={goal.share} onChange={(share) => put({ share })} min={0} max={100} step={1} format={(v) => (+v ? `${v}%` : "No limit")} /></div>
+    <Fit good={!!d.best} title={d.best ? `${top.name} fits your goal best` : `Nothing here meets both limits`} action={<Button small kind="main" onClick={() => { setPlan({ ...ws.plan, ...fundingPlan(ws.plan, pick.plan) }); say({ text: `${top.name} is now in your plan.`, undo: () => setPlan(before) }); }}>Use in my plan</Button>}>
+      <p>{d.best ? "" : `${top.name} comes closest, but ${top.misses.map((m) => names[m]).join(" and ")}. `}Cash {cash.value.kind !== "months" ? "doesn’t run out" : <>lasts <Num calc={cash} className="font-semibold" /></>}, and you keep <Num calc={own} className="font-semibold" />.</p>
+      {other && <p className="text-soft">Next is {other.name}: cash {other.results[0]!.value.kind === "months" ? `lasts ${formatValue(other.results[0]!.value)}` : "doesn’t run out"}, and you keep {formatValue(other.results[1]!.value)}{other.misses.length ? `. It’s ruled out because ${other.misses.map((m) => names[m]).join(" and ")}` : ""}.</p>}
+      <p className="text-soft">This checks your numbers only. Terms, control and who the investor is matter too.</p></Fit></div></Section>;
 }
 
 export function Hiring() {

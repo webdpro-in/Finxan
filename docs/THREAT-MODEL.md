@@ -25,7 +25,8 @@ What matters: financial data, API keys, and results people can trust.
 - On a Mac, finxan sees the Fn key only while its own window is in front.
 - A mistake in hearing can change a question. The words finxan heard are always shown above the answer.
 
-- The website's live voice downloads its model from Hugging Face after a click, so Hugging Face sees the visitor's address. The words to say stay in the browser. That download isn't checked against a fixed hash.
+- Keep talking is off until the person turns it on. The microphone then opens again after each spoken answer, and the conversation ends after silence.
+- The website's voice and listening models download from Hugging Face after a click, so Hugging Face sees the visitor's address. Recordings, words and numbers stay in the browser. The downloads aren't checked against a fixed hash.
 
 ## Linked spreadsheets
 

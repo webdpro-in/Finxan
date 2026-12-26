@@ -29,7 +29,7 @@ cd apps/desktop/src-tauri && cargo test   # storage, migrations and key rules
 
 finxan speaks 8 languages with 54 voices, using Kokoro-82M (Apache 2.0), and understands speech with Whisper (MIT). Both run on the computer. eSpeak NG (GPL 3) turns words into sounds for some languages. It is a separate program that finxan starts, and its licence and source link ship with the app. Voice files are not in git.
 
-On the website, "Hear it live" runs the same model in the visitor's browser with kokoro-js, in English only. The model (about 92 MB) comes from Hugging Face after a click. The other languages play recordings made by the app.
+On the website, "Hear it live" runs the same model in the visitor's browser with kokoro-js, in English only. The microphone there uses Whisper base.en the same way. The models (about 92 MB and 77 MB) come from Hugging Face after a click. The other languages play recordings made by the app.
 
 ## Currencies
 

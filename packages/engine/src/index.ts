@@ -12,3 +12,4 @@ export * from "./founder";
 export * from "./owner";
 export * from "./investor";
 export * from "./samples";
+export * from "./decide";

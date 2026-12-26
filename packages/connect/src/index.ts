@@ -3,6 +3,7 @@ export * from "./payments";
 export * from "./numbers";
 export * from "./ai";
 export * from "./tasks";
+export * from "./whatif";
 export * from "./share";
 export * from "./sheet";
 export * from "./speech";

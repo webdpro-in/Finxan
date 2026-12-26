@@ -1,4 +1,4 @@
-import { NO_CHANGE, currencySize, sampleFounder, sampleIn, sampleFounderPlan, sampleHoldings, sampleInvestorPlan, sampleOwner, sampleOwnerPlan, toISO, type Currency, type FounderData, type FounderScenario, type Holding, type InvestorScenario, type MoneyInput, type OwnerData, type OwnerScenario } from "@finxan/engine";
+import { type FounderGoal, type OwnerGoal, NO_CHANGE, currencySize, sampleFounder, sampleIn, sampleFounderPlan, sampleHoldings, sampleInvestorPlan, sampleOwner, sampleOwnerPlan, toISO, type Currency, type FounderData, type FounderScenario, type Holding, type InvestorScenario, type MoneyInput, type OwnerData, type OwnerScenario } from "@finxan/engine";
 import { toShared, type RoleData } from "@finxan/connect";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { outside, store } from "./platform";
@@ -9,7 +9,7 @@ export interface Saved<P> { id: string; name: string; plan: P }
 export type Takes = "stripe" | "razorpay" | "cashfree" | "bank" | "sheet" | "none";
 export type Todo = "stripe" | "razorpay" | "holdings" | "sheet" | "claude" | "chatgpt" | "key" | "ollama";
 /** `rate` records the last currency change, so the rate and its date stay visible. */
-interface Base { id: string; name: string; currency: Currency; isSample: boolean; rate?: { from: Currency; to: Currency; rate: string; date: string }; takes?: Takes[]; todo?: Todo[] }
+interface Base { id: string; name: string; currency: Currency; isSample: boolean; rate?: { from: Currency; to: Currency; rate: string; date: string }; takes?: Takes[]; todo?: Todo[]; goal?: FounderGoal; ownerGoal?: OwnerGoal; /** The multiple an investor wants back. */ target?: string }
 export type FounderWS = Base & { role: "founder"; data: FounderData; plan: FounderScenario; scenarios: Saved<FounderScenario>[]; options: Saved<FounderScenario>[] };
 /** `simple` means only monthly totals were given, so price and break-even questions wait for more detail. */
 export type OwnerWS = Base & { role: "owner"; simple?: boolean; data: OwnerData; plan: OwnerScenario; scenarios: Saved<OwnerScenario>[] };
@@ -19,7 +19,9 @@ export type Workspace = FounderWS | OwnerWS | InvestorWS;
 export const ROLE_NAME: Record<Role, string> = { founder: "Founder", owner: "Business owner", investor: "Investor" };
 export const newId = () => crypto.randomUUID();
 export const today = () => { const d = new Date(); return toISO(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))); };
-export const roleData = (w: Workspace): RoleData => ({ role: w.role, currency: w.currency, data: w.data, plan: w.plan, ...(w.role === "owner" && w.simple ? { simple: true } : {}) }) as RoleData;
+/** A funding option changes only the round. Growth, hires and timing stay as they are in the plan. */
+export const fundingPlan = (mine: FounderScenario, o: FounderScenario): FounderScenario => ({ ...mine, raise: o.raise, preMoney: o.preMoney, poolPct: o.poolPct, poolMode: o.poolMode });
+export const roleData = (w: Workspace): RoleData => ({ role: w.role, currency: w.currency, data: w.data, plan: w.plan, ...(w.role === "owner" && w.simple ? { simple: true } : {}), ...(w.role === "investor" ? { target: w.target } : w.role === "founder" ? { goal: w.goal, options: w.options.map((o) => ({ ...o, plan: fundingPlan(w.plan, o.plan) })) } : { goal: w.ownerGoal, options: w.scenarios }) }) as RoleData;
 
 export const sampleWorkspace = (role: Role, currency: Currency): Workspace => ({ ...sampleIn(createWorkspace(role, `Sample ${ROLE_NAME[role].toLowerCase()}`, "INR", true), currency), currency }) as Workspace;
 

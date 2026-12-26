@@ -1,9 +1,11 @@
+import type { Option } from "@finxan/engine";
 import { short, keyResults, systemPrompt, type RoleData } from "./ai";
 
-/** Copies a workspace without the names of people, customers, suppliers or companies. */
+/** Copies a workspace without the names of people, customers, suppliers, companies or saved options. */
 export function withoutNames(w: RoleData): RoleData {
-  if (w.role === "founder") return { ...w, data: { ...w.data, hires: w.data.hires.map((h, i) => ({ ...h, role: `Hire ${i + 1}` })), holders: w.data.holders.map((h, i) => ({ ...h, name: h.me ? "Me" : `Owner ${i + 1}` })) } };
-  if (w.role === "owner") return { ...w, data: { ...w.data, loans: w.data.loans.map((l, i) => ({ ...l, name: `Loan ${i + 1}` })), receivables: w.data.receivables.map((b, i) => ({ ...b, party: `Customer ${i + 1}` })), payables: w.data.payables.map((b, i) => ({ ...b, party: `Supplier ${i + 1}` })) } };
+  const plain = <P,>(list?: Option<P>[]) => list?.map((o, i) => ({ id: `option-${i + 1}`, name: `Option ${i + 1}`, plan: o.plan }));
+  if (w.role === "founder") return { ...w, options: plain(w.options), data: { ...w.data, hires: w.data.hires.map((h, i) => ({ ...h, role: `Hire ${i + 1}` })), holders: w.data.holders.map((h, i) => ({ ...h, name: h.me ? "Me" : `Owner ${i + 1}` })) } };
+  if (w.role === "owner") return { ...w, options: plain(w.options), data: { ...w.data, loans: w.data.loans.map((l, i) => ({ ...l, name: `Loan ${i + 1}` })), receivables: w.data.receivables.map((b, i) => ({ ...b, party: `Customer ${i + 1}` })), payables: w.data.payables.map((b, i) => ({ ...b, party: `Supplier ${i + 1}` })) } };
   return { ...w, data: { ...w.data, holdings: w.data.holdings.map((h, i) => ({ ...h, company: `Company ${i + 1}` })) } };
 }
 

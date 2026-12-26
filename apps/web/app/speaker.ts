@@ -5,7 +5,12 @@ interface Hand { worker: Worker; ready: boolean; line: string | null }
 interface Sound { pcm: Float32Array<ArrayBuffer>; rate: number }
 
 /** "One. Two 3.5." becomes two lines. A dot inside a number doesn't end a line. */
-export const linesOf = (text: string): string[] => text.match(/(?:[^.!?]|[.!?](?=\S))+[.!?]*/g)?.map((l) => l.trim()).filter(Boolean) ?? [];
+export const linesOf = (text: string): string[] => (text.match(/(?:[^.!?]|[.!?](?=\S))+[.!?]*/g) ?? []).flatMap((l) => {
+  // Long sentences are also cut at a comma, where a speaker would pause, so the first part can start sooner.
+  const out: string[] = [];
+  for (const bit of l.trim().split(/(?<=,) /)) if (out.length && (out.at(-1)!.length < 28 || bit.length < 18)) out[out.length - 1] += ` ${bit}`; else out.push(bit);
+  return out;
+}).filter(Boolean);
 
 /**
  * The same open voice model as the app, running in the browser. A browser gives a normal website one processor core per worker,
@@ -28,14 +33,14 @@ class Speaker {
   now = () => this.state;
   private set(s: State) { this.state = s; this.heard.forEach((f) => f()); }
 
+  /** Browsers allow sound only after a tap, so the tap that starts listening also unlocks the answer. It gets the voice ready too. */
+  wake() { this.audio ??= new AudioContext(); void this.audio.resume(); if (!this.hands.length) { this.hire(); this.hands[0]!.worker.postMessage({}); } }
   say(text: string) {
     this.stop();
-    this.audio ??= new AudioContext();
-    void this.audio.resume();
+    this.wake();
     this.saying = { lines: linesOf(text), next: 0, at: 0, left: 0 };
     this.set(this.hands.some((h) => h.ready) ? { is: "making" } : { is: "loading", part: 0 });
     this.want = this.saying.lines.filter((l) => !this.made.has(l));
-    if (!this.hands.length) this.hire();
     this.work(); this.play();
   }
   /** Makes an answer ahead of time, but only for someone who already chose to hear one. */

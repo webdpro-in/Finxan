@@ -4,8 +4,8 @@ import { LANGUAGES, language, speakable, type Lang } from "@finxan/connect";
 import { useSyncExternalStore } from "react";
 import { inApp, store } from "./platform";
 
-export interface VoicePrefs { lang: Lang; voice: string; speed: number; /** Reads each answer aloud. */ aloud: boolean; /** Hold Fn to talk. */ fn: boolean }
-const FIRST: VoicePrefs = { lang: "a", voice: "af_heart", speed: 1, aloud: true, fn: true };
+export interface VoicePrefs { lang: Lang; voice: string; speed: number; /** Reads each answer aloud. */ aloud: boolean; /** Hold Fn to talk. */ fn: boolean; /** Listens again after each spoken answer. */ chat: boolean }
+const FIRST: VoicePrefs = { lang: "a", voice: "af_heart", speed: 1, aloud: true, fn: true, chat: false };
 
 let prefs = FIRST;
 const watchers = new Set<() => void>(), tellAll = () => watchers.forEach((w) => w());

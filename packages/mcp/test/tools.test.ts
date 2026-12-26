@@ -20,6 +20,16 @@ describe("Claude add-on", () => {
     expect(strip(call("my_numbers", {}, share(w), D))).toEqual(strip(call("my_numbers", {}, own, D)));
     expect(JSON.stringify(call("my_numbers", {}, share(w), D))).not.toContain("SECRET");
   });
+  test("ranks options against a goal without sharing their names, and never for the wrong role", () => {
+    const f = all[0]! as Extract<RoleData, { role: "founder" }>, w: RoleData = { ...f, goal: { months: "18", share: "0", first: "share" }, options: [{ id: "SECRET", name: "SECRET Capital", plan: { ...f.plan, raise: "0", poolPct: "0" } }, { id: "SECRET2", name: "SECRET Fund", plan: f.plan }] };
+    expect(JSON.stringify(share(w))).not.toContain("SECRET");
+    const r = call("founder_compare_options", {}, share(w), D) as { fits_best: string; ranked: { option: string; misses: string[] }[] };
+    expect(r.ranked.map((x) => x.option)).toContain("Option 2");
+    expect(r.ranked.find((x) => x.option === "Option 1")!.misses).toEqual(["cash"]);
+    expect(JSON.stringify(call("investor_needed_exit", { target: "3" }, share(all[2]!), D))).toContain("Exit value you’d need");
+    expect(() => call("owner_compare_options", {}, share(w), D)).toThrow("A founder workspace is open");
+    expect(JSON.stringify(call("founder_compare_options", {}, null, D))).toContain("Connections");
+  });
   test("runway, loan, break-even and returns come from the engine", () => {
     expect(JSON.stringify(call("runway", { currency: "INR", cash: "6000000", revenue: "0", expenses: "500000" }, null, D))).toContain("12 months");
     expect(JSON.stringify(call("loan", { currency: "INR", amount: "1000000", ratePct: "10", months: "12" }, null, D))).toContain("87915.89");

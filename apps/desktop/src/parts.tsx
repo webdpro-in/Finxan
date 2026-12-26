@@ -1,5 +1,5 @@
-import { formatDate, formatValue, type Calc } from "@finxan/engine";
-import { Button, Icon, Section, cx, type IconName } from "@finxan/ui";
+import { formatDate, formatValue, type Calc, type Check } from "@finxan/engine";
+import { Button, Icon, Num, Section, cx, type IconName } from "@finxan/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { today, useApp, type Todo, type Workspace } from "./model";
 import { store } from "./platform";
@@ -57,4 +57,15 @@ export function NextSteps({ go }: { go: (p: string) => void }) {
   if (!todo.length) return null;
   const drop = (t: Todo) => update((w) => ({ ...w, todo: todo.filter((x) => x !== t) }) as Workspace);
   return <Section title="Finish setting up"><ul className="grid gap-3 @3xl:grid-cols-2">{todo.map((t) => <li key={t} className="flex items-center gap-3 rounded-md border border-line bg-sunken p-3.5"><div className="min-w-0 flex-1 text-sm"><p className="font-semibold">{TODO[t][0]}</p><p className="text-soft">{TODO[t][1]}</p></div><Button small onClick={() => { drop(t); go("connections"); }}>Open</Button><button type="button" aria-label={`Skip: ${TODO[t][0]}`} onClick={() => drop(t)} className="rounded-md p-1.5 text-soft hover:text-ink"><Icon name="close" size={16} /></button></li>)}</ul></Section>;
+}
+
+/** Facts that change what the numbers mean. Each opens to its formula, and each leads to the page where it can be looked into. */
+export function Checks({ items, go }: { items: Check[]; go: (p: string) => void }) {
+  if (!items.length) return null;
+  return <section aria-labelledby="checks"><h2 id="checks" className="mb-3 text-[15px] font-semibold">Worth knowing first</h2><ul className={cx("grid gap-3", items.length > 2 ? "@3xl:grid-cols-3" : items.length === 2 && "@3xl:grid-cols-2")}>{items.map((c) => <li key={c.id} className={cx("card flex gap-3.5 p-4", c.urgent && "!border-corange")}><span className={cx("grid size-9 shrink-0 place-items-center rounded-full", c.urgent ? "bg-warn-wash text-warn" : "bg-act-wash text-act")}><Icon name={c.urgent ? "warn" : "shield"} size={18} /></span><div className="flex min-w-0 flex-1 flex-col"><h3 className="text-sm font-semibold">{c.title}</h3><p className="mt-0.5 text-[13px] text-soft">{c.why}</p><div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2.5"><p className="text-[13px] text-soft">{c.calc.label}<Num calc={c.calc} className="display ml-2 !text-lg font-bold" /></p><Button small kind="ghost" className="-mr-2" onClick={() => go(c.page)}>Look closer</Button></div></div></li>)}</ul></section>;
+}
+
+/** The answer to "which one?", judged only against what the person said matters. */
+export function Fit({ title, good, children, action }: { title: string; good: boolean; children: ReactNode; action?: ReactNode }) {
+  return <div aria-live="polite" className={cx("card flex flex-col gap-2 !rounded-[18px] p-5", good ? "tile-green" : "tile-orange")}><p className="flex items-start gap-2.5 text-lg leading-snug font-semibold"><Icon name={good ? "check" : "warn"} className={cx("mt-0.5 shrink-0", good ? "text-good" : "text-warn")} />{title}</p><div className="space-y-1.5 text-sm">{children}</div>{action && <div className="mt-auto pt-2">{action}</div>}</div>;
 }

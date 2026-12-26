@@ -72,3 +72,10 @@
 [data-theme="dark"] { --to1: #2c1a09; --to2: #4a2908; --tb1: #17374d; --tb2: #10222f; --tg1: #10240d; --tg2: #1d4417; }
 html { scroll-padding-top: 88px; }
 @media (prefers-reduced-motion: reduce) { .line > span, .hero-bar, .play * { animation: none !important; } .hero-bar, .cta svg { transition: none; } }
+
+/* The talk button. The ring grows with the voice, so people can see it hears them. */
+.talk { display: grid; place-items: center; flex: none; width: 72px; height: 72px; border-radius: 999px; background: var(--act); color: var(--surface); box-shadow: 0 0 0 calc(6px + var(--level, 0) * 14px) color-mix(in srgb, var(--act) 22%, transparent); transition: box-shadow .1s linear, scale .15s; }
+.talk:hover { scale: 1.04; }
+.talk[data-busy] { animation: talk 1.2s ease-in-out infinite alternate; }
+@keyframes talk { to { box-shadow: 0 0 0 14px color-mix(in srgb, var(--act) 14%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .talk, .talk[data-busy] { animation: none; transition: none; } }

@@ -322,7 +322,7 @@ test("keyboard: arrow keys read the chart, shortcuts change page, theme sticks",
 
 test("an investor sees all companies together, or one at a time", async ({ page }) => {
   await start(page, "Investor");
-  const show = page.getByRole("combobox", { name: "Show" }), value = figure(page, /^Current value/);
+  const show = page.getByRole("combobox", { name: "Show" }), value = figure(page, /^Worth today/);
   await expect(show).toHaveValue("");
   const total = await value.textContent();
   await show.selectOption({ label: "Example Health" });
@@ -484,4 +484,36 @@ test("the AI can change numbers and lists, but only after you approve, and you c
   await page.reload();
   await nav.getByRole("button", { name: "Hiring" }).click();
   await expect(page.locator("main").locator('input[value="Designer"]')).toHaveCount(1);
+});
+
+test("an investor sees what is real before what might happen, and what a target would take", async ({ page }) => {
+  await start(page, "Investor");
+  await expect(page.locator("main")).toContainText("of that is cash you’ve received");
+  await expect(figure(page, /^Cash back/)).toHaveText("0.38x");
+  const checks = page.getByRole("region", { name: "Worth knowing first" });
+  await expect(checks).toContainText("valuations are over a year old");
+  await expect(checks).toContainText("Much of it rests on");
+  await checks.getByRole("button", { name: "Look closer" }).first().click();
+  await expect(page.getByRole("heading", { name: "Holdings", level: 2 })).toBeVisible();
+  await page.getByRole("navigation").getByRole("button", { name: "Overview" }).click();
+  const target = page.locator("section", { has: page.getByRole("heading", { name: "What has to happen to reach my target?" }) }).last(), need = target.getByRole("button"), at3 = await need.innerText();
+  await target.getByLabel("Money back on everything invested").fill("5");
+  await expect(need).not.toHaveText(at3);
+});
+
+test("a founder sets a goal, gets the option that fits, and can put it in the plan", async ({ page }) => {
+  await start(page, "Founder");
+  await expect(page.getByRole("region", { name: "Worth knowing first" })).toContainText("When to start raising");
+  await page.getByRole("navigation").getByRole("button", { name: "Funding" }).click();
+  const fit = page.locator("section", { has: page.getByRole("heading", { name: "Which one fits you?" }) }).last();
+  await expect(fit).toContainText("Larger round fits your goal best");
+  await fit.getByText("Keeping more of it", { exact: true }).click();
+  await expect(fit).toContainText("Smaller round fits your goal best");
+  await fit.getByLabel("Cash must last at least").fill("48");
+  await fit.getByLabel("I want to keep at least").fill("50");
+  await expect(fit).toContainText("Nothing here meets both limits");
+  await fit.getByLabel("I want to keep at least").fill("0");
+  await expect(fit).toContainText("Larger round fits your goal best");
+  await fit.getByRole("button", { name: "Use in my plan" }).click();
+  await expect(page.getByText("Larger round is now in your plan.")).toBeVisible();
 });

@@ -71,3 +71,23 @@ test("the language and voice chosen in Settings are the ones used, and are saved
   await page.evaluate("window.v.fire('talk-key', true)");
   await expect(page.getByRole("complementary", { name: "Ask AI" })).toHaveCount(0);
 });
+
+test("a spoken what-if is worked out without an AI, and Keep talking listens again until you go quiet", async ({ page }) => {
+  await desktop(page, "What if I don’t raise?");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask AI" }).filter({ visible: true }).click();
+  const listens = async () => (await v<string[]>(page, "calls")).filter((c) => c === "voice_listen").length;
+  await page.getByRole("button", { name: "Talk to finxan" }).click();
+  await page.waitForTimeout(100);
+  await page.getByRole("button", { name: "Stop listening" }).click();
+  await expect(page.getByText("If you didn’t raise, your cash would last 12 months, compared with 52 months in your plan.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await listens()).toBe(1);
+  await page.getByLabel(/^Keep talking/).check();
+  await page.getByRole("button", { name: "Talk to finxan" }).click();
+  await page.waitForTimeout(100);
+  await page.getByRole("button", { name: "Stop listening" }).click();
+  await expect.poll(listens).toBe(3);
+  await expect(page.getByRole("button", { name: "Stop listening" })).toBeVisible();
+  await page.getByLabel(/^Keep talking/).uncheck();
+});

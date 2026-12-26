@@ -1,14 +1,21 @@
 import { HOLDINGS_TEMPLATE, holdingsCsv } from "@finxan/connect";
-import { D, addMonths, formatDate, formatMoney, formatMonth, formatValue, investorModel, modelExit, type Currency, type Holding, type InvestorResult, type InvestorScenario } from "@finxan/engine";
+import { D, addMonths, formatDate, formatMoney, formatMonth, cashBack, formatValue, investorChecks, investorModel, modelExit, neededExit, type Currency, type Holding, type InvestorResult, type InvestorScenario } from "@finxan/engine";
 import { Button, Choice, Compare, Dialog, Donut, RowBars, Empty, MoneyField, Notice, Num, NumField, Section, Slider, TextField, Tile, ValueBars, cx, Grid, CurrencyOptions, Field } from "@finxan/ui";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { newId, useApp, useWS, type InvestorWS, type Saved } from "../model";
-import { Lead, NextSteps, Questions, RemoveButton, SinceLast } from "../parts";
+import { Checks, Lead, NextSteps, Questions, RemoveButton, SinceLast } from "../parts";
 
 type Go = { go: (p: string) => void };
 const useInvestor = () => { const w = useWS("investor"); const r = useMemo(() => investorModel(w.ws.data.holdings, w.ws.plan, w.ws.data.asOf, w.ws.currency), [w.ws.data, w.ws.plan, w.ws.currency]); return { ...w, r }; };
 const age = (days: number | null) => (days === null ? "" : days < 45 ? `${days} days old` : `${Math.round(days / 30.44)} months old`);
-const headline = (r: InvestorResult) => { const v = r.exit.proceeds.value, i = r.invested.value; return v.kind !== "money" || i.kind !== "money" ? "Add what you’ve invested to see your returns." : `In this scenario, ${formatValue(i)} invested becomes ${formatValue(v)} by ${formatMonth(r.exit.date)}.`; };
+/** Opens with what is true today. What could happen comes further down, marked as a what-if. */
+const now = (r: InvestorResult) => { const v = r.value.value, i = r.invested.value, got = r.realised.value; return v.kind !== "money" || i.kind !== "money" ? "Add what you’ve invested to see your returns." : `You invested ${formatValue(i)}. It’s worth about ${formatValue(v)} today${got.kind === "money" ? (+got.amount > 0 ? `, and ${formatValue(got)} of that is cash you’ve received` : ", all of it on paper") : ""}.`; };
+
+/** Turns a wish into the thing that has to be true. It makes no claim that it will happen. */
+function Target({ r }: { r: InvestorResult }) {
+  const { ws, set } = useInvestor(), target = ws.target ?? "3", need = neededExit(r, ws.plan, target, ws.currency), v = need.value;
+  return <Section title="What has to happen to reach my target?" note="Uses the future dilution and loss under “Try a change”."><div className="grid items-center gap-6 @2xl:grid-cols-2"><Slider label="Money back on everything invested" value={target} onChange={(target) => set({ target })} min={1} max={10} step={0.5} format={(x) => `${x}x`} /><p className="text-sm" aria-live="polite">{v.kind !== "multiple" ? formatValue(v) : +v.value === 0 ? <><strong className="block text-lg">You’re already there</strong>Money received alone covers it.</> : <>What you still hold would have to sell for<Num calc={need} className="display mx-1.5 !text-2xl font-bold" />today’s valuations.</>}</p></div></Section>;
+}
 
 function Sliders({ plan: p, setPlan }: { plan: InvestorScenario; setPlan: (p: InvestorScenario) => void }) {
   const set = (k: keyof InvestorScenario) => (v: string) => setPlan({ ...p, [k]: v });
@@ -33,24 +40,29 @@ export function Overview({ go }: Go) {
   const save = () => { const before = ws.scenarios; set({ scenarios: [...before, { id: newId(), name: `Scenario ${before.length + 1}`, plan: ws.plan }] }); say({ text: "Scenario saved.", undo: () => set({ scenarios: before }) }); };
   const held = r.holdings.filter((h) => h.value.value.kind === "money"), shown = held.length > 5 ? held.slice(0, 5) : held;
   return <>
-    <Lead note="A what-if, not a prediction. Values for companies you still hold are estimates." actions={<><Button icon="plus" onClick={() => setAdding(NEW(ws))}>Add a holding</Button><Button kind="main" onClick={() => go("exits")}>Model an exit</Button></>}>{one ? (done ? `${one.company} returned ${formatValue(r.value.value)} on ${formatValue(r.invested.value)} invested.` : `${one.company}: ${headline(r).replace(/^I/, "i")}`) : headline(r)}</Lead>
+    <Lead note={done ? "This money has arrived, so it’s a fact and not an estimate." : "Values for companies you still hold are estimates. Only cash you’ve received is certain."} actions={<><Button icon="plus" onClick={() => setAdding(NEW(ws))}>Add a holding</Button><Button kind="main" onClick={() => go("exits")}>Model an exit</Button></>}>{one ? (done ? `${one.company} returned ${formatValue(r.value.value)} on ${formatValue(r.invested.value)} invested.` : `${one.company}: ${now(r).replace(/^Y/, "y")}`) : now(r)}</Lead>
     <Which holdings={ws.data.holdings} id={pick} onChange={setPick} />
-    <Questions plan={ws.plan} setPlan={setPlan} asks={() => [{ name: "They sell at today’s value", icon: "exits", change: { exitMultiple: "1" } }, { name: "They sell for 3x", icon: "profit", change: { exitMultiple: "3" } }, { name: "Later rounds take 40%", icon: "ownership", change: { dilutionPct: "40" } }, { name: "I lose half", icon: "warn", change: { lossPct: "50" } }]} result={(p) => ({ ...investorModel(one ? [one] : ws.data.holdings, p, ws.data.asOf, ws.currency).exit.proceeds, label: "You receive" })} />
     {!one && <><NextSteps go={go} />
     <SinceLast results={[r.value, r.moic, r.irr]} /></>}
     {r.excluded.length > 0 && <Notice tone="warn" action={<Button small onClick={() => go("holdings")}>Fix</Button>}>Left out of the totals because something is missing: {r.excluded.join(", ")}.</Notice>}
+    <div className="grid grid-cols-2 gap-4 @3xl:grid-cols-4">
+      <Tile calc={r.value} label="Worth today" tone="orange" big means={done ? "Money you’ve received." : one ? "An estimate from the latest valuation." : "Estimates plus money received."} />
+      <Tile calc={cashBack(r)} label="Cash back (DPI)" tone="green" means="Money already received, for each unit you invested." />
+      <Tile calc={r.moic} label="Times your money (MOIC)" means="Worth today ÷ invested. Includes estimates." />
+      <Tile calc={r.irr} label="Yearly return (IRR)" tone="blue" means="Counts how long your money was in." />
+    </div>
+    {!one && <Checks go={go} items={investorChecks(r)} />}
     <div className="grid gap-4 @3xl:grid-cols-12">
-      <div className="grid content-start gap-4 @3xl:col-span-8 @3xl:grid-cols-3">
-        <Tile calc={r.value} label="Current value" tone="orange" big means={one ? (done ? "Money you’ve received." : "An estimate from the latest valuation.") : "Money received plus estimates for what you still hold."} />
-        <Tile calc={r.moic} means="Total value for each unit you invested." />
-        <Tile calc={r.irr} tone="green" means="Your yearly growth rate, counting time." />
-        <Section title="Invested and current value" className="@3xl:col-span-3" note="Striped bars are estimates. Solid green is money you’ve received."><ValueBars rows={r.holdings.map((h) => ({ id: h.holding.id, name: h.holding.company, invested: h.invested, value: h.value, realised: h.holding.status === "realised" }))} /></Section>
+      <div className="grid content-start gap-4 @3xl:col-span-8">
+        <Section title="Invested and current value" note="Striped bars are estimates. Solid green is money you’ve received."><ValueBars rows={r.holdings.map((h) => ({ id: h.holding.id, name: h.holding.company, invested: h.invested, value: h.value, realised: h.holding.status === "realised" }))} /></Section>
+        {!done && <Target r={r} />}
       </div>
-      <Section title="Try a change" className="@3xl:col-span-4" action={<Button small kind="ghost" onClick={save}>Save as scenario</Button>}><Sliders plan={ws.plan} setPlan={setPlan} /><dl className="mt-4 divide-y divide-line border-t border-line text-sm">{([["Total value at exit", r.exit.proceeds], ["MOIC", r.exit.moic], ["IRR", r.exit.irr]] as const).map(([l, c]) => <div key={l} className="flex justify-between py-2.5"><dt className="text-soft">{l}</dt><dd className="font-semibold"><Num calc={c} /></dd></div>)}</dl></Section>
+      <Section title="Try a change" className="@3xl:col-span-4" action={<Button small kind="ghost" onClick={save}>Save as scenario</Button>}><Sliders plan={ws.plan} setPlan={setPlan} /><dl className="mt-4 divide-y divide-line border-t border-line text-sm">{([["Total value at exit", r.exit.proceeds], ["Times your money (MOIC)", r.exit.moic], ["Yearly return (IRR)", r.exit.irr]] as const).map(([l, c]) => <div key={l} className="flex justify-between py-2.5"><dt className="text-soft">{l}</dt><dd className="font-semibold"><Num calc={c} /></dd></div>)}</dl></Section>
       {one && only ? <Section title={one.company} className="@3xl:col-span-12" action={<Button small icon="edit" onClick={() => setAdding(one)}>Edit</Button>}><dl className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm @2xl:grid-cols-4">{([["Status", done ? "Exited" : "Still held"], ["Invested", <Num key="i" calc={only.invested} />], ["Invested on", formatDate(one.date)], ...(done ? [["Received on", one.proceedsDate ? formatDate(one.proceedsDate) : ""]] : [["You own", `${one.ownershipPct.value}%`], ["Company valuation", one.valuation.amount ? formatMoney(new D(one.valuation.amount), one.valuation.currency) : "Not added"], ["Valuation date", <span key="v" className={(only.ageDays ?? 0) > 365 ? "text-warn" : ""}>{formatDate(one.valuationDate)}, {age(only.ageDays)}</span>]])] as [string, ReactNode][]).map(([l, v]) => <div key={l}><dt className="text-soft">{l}</dt><dd className="num mt-0.5 font-semibold">{v}</dd></div>)}</dl></Section> : <>
       <Section title="Where your value is" className="@3xl:col-span-5"><Donut size={170} parts={shown.map((h, i) => ({ id: h.holding.id, name: h.holding.company, calc: h.value, color: COLORS[i]! }))} center={<><span className="display text-2xl font-bold">{formatValue(r.count.value)}</span><span className="text-[13px] text-soft">still held</span></>} note={held.length > 5 ? "Your first five holdings. The rest are in the table." : undefined} /></Section>
       <Section title="Holdings" className="@3xl:col-span-7" action={<Button small kind="ghost" onClick={() => go("holdings")}>Edit holdings</Button>}><Table r={r} /></Section></>}
     </div>
+    <Questions plan={ws.plan} setPlan={setPlan} asks={() => [{ name: "They sell at today’s value", icon: "exits", change: { exitMultiple: "1" } }, { name: "They sell for 5x", icon: "profit", change: { exitMultiple: "5" } }, { name: "Later rounds take 40%", icon: "ownership", change: { dilutionPct: "40" } }, { name: "I lose half", icon: "warn", change: { lossPct: "50" } }]} result={(p) => ({ ...investorModel(one ? [one] : ws.data.holdings, p, ws.data.asOf, ws.currency).exit.proceeds, label: "You receive" })} />
     {ws.scenarios.length > 0 && <Section title="Saved scenarios" action={<Button small kind="ghost" onClick={() => go("scenarios")}>Open scenarios</Button>}><Compare columns={ws.scenarios.slice(0, 3).map((s) => investorColumn(s, ws))} rows={INVESTOR_ROWS} /></Section>}
     {forms}
   </>;

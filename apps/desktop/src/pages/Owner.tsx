@@ -1,8 +1,8 @@
-import { currencySize, type Currency, D, breakEvenUnits, daysBetween, emi, formatDate, formatMoney, formatMonth, formatValue, loanSchedule, ownerModel, totalInterest, unitsToKeepProfit, type Bill, type Calc, type Loan, type MoneyInput, type NumInput, type OwnerResult, type OwnerScenario } from "@finxan/engine";
+import { currencySize, ownerChecks, type Currency, D, breakEvenUnits, daysBetween, emi, formatDate, formatMoney, formatMonth, formatValue, loanSchedule, ownerModel, totalInterest, unitsToKeepProfit, type Bill, type Calc, type Loan, type MoneyInput, type NumInput, type OwnerResult, type OwnerScenario } from "@finxan/engine";
 import { Button, Compare, Dialog, Donut, Empty, FlowChart, MiniBars, RowBars, MoneyCell, MoneyField, Notice, Num, NumField, Section, Slider, TextField, Tile, cx, Grid } from "@finxan/ui";
 import { useMemo, useState } from "react";
 import { hasNumbers, newId, today, useApp, useWS, type OwnerWS, type Saved } from "../model";
-import { Lead, NextSteps, Questions, RemoveButton, SinceLast } from "../parts";
+import { Checks, Lead, NextSteps, Questions, RemoveButton, SinceLast } from "../parts";
 
 type Go = { go: (p: string) => void };
 const useOwner = () => { const w = useWS("owner"); const r = useMemo(() => ownerModel(w.ws.data, w.ws.plan, w.ws.currency), [w.ws.data, w.ws.plan, w.ws.currency]); return { ...w, r }; };
@@ -37,7 +37,7 @@ export function Overview({ go }: Go) {
   return (
     <>
       <Lead note="This looks 12 months ahead. Select any number to see how it was worked out." actions={<><Button icon="edit" onClick={() => setEdit(true)}>Edit numbers</Button><Button kind="main" onClick={() => setAfford(true)}>Can I afford this?</Button></>}>{headline(r)}</Lead>
-      <Questions plan={ws.plan} setPlan={setPlan} asks={(mine) => [{ name: "Sales drop 20%", icon: "profit", change: { volumePct: "-20" } }, { name: "Costs go up 10%", icon: "cashflow", change: { costPct: "10" } }, { name: "I raise prices 5%", icon: "pricing", change: { pricePct: "5" } }, { ...(+mine.purchase > 0 ? { name: `I skip the ${formatMoney(new D(mine.purchase), ws.currency)} purchase`, change: { purchase: "0" } } : { name: `I spend ${formatMoney(new D(buy), ws.currency)} once`, change: { purchase: buy } }), icon: "card", show: (p) => ({ ...ownerModel(ws.data, p, ws.currency).plan.lowest, label: "Lowest cash" }) }]} result={(p) => ({ ...ownerModel(ws.data, p, ws.currency).plan.profit, label: "Monthly profit" })} />
+      <Checks go={go} items={ownerChecks(ws.data, r)} />
       <NextSteps go={go} />
       {simple && <Notice action={<Button small onClick={() => setEdit(true)}>Add details</Button>}>finxan treats all your costs as fixed for now. Add your price and cost per sale to see break-even and test prices more accurately.</Notice>}
       <SinceLast results={[r.today.profit, r.today.lowest, r.cash]} />
@@ -52,6 +52,7 @@ export function Overview({ go }: Go) {
         <Section title="A normal month" className="@3xl:col-span-6"><Donut parts={[{ id: "e", name: "Costs", calc: r.plan.expenses, color: "var(--c-orange)" }, { id: "p", name: loss ? "Loss" : "Profit", calc: loss ? null : r.plan.profit, color: "var(--c-blue)" }]} center={<><span className="display text-3xl font-bold">{formatValue(r.plan.margin.value)}</span><span className="text-[13px] text-soft">margin</span></>} note={<>From sales of <Num calc={r.plan.revenue} className="!text-[13px]" /> a month.</>} /></Section>
         <Section title="Cash at the end of each month" note="With your plan." className="@3xl:col-span-6"><MiniBars label="Cash left" rows={bars} color="var(--c-green)" /></Section>
       </div>
+      <Questions plan={ws.plan} setPlan={setPlan} asks={(mine) => [{ name: "Sales drop 20%", icon: "profit", change: { volumePct: "-20" } }, { name: "Costs go up 10%", icon: "cashflow", change: { costPct: "10" } }, { name: "I raise prices 5%", icon: "pricing", change: { pricePct: "5" } }, { ...(+mine.purchase > 0 ? { name: `I skip the ${formatMoney(new D(mine.purchase), ws.currency)} purchase`, change: { purchase: "0" } } : { name: `I spend ${formatMoney(new D(buy), ws.currency)} once`, change: { purchase: buy } }), icon: "card", show: (p) => ({ ...ownerModel(ws.data, p, ws.currency).plan.lowest, label: "Lowest cash" }) }]} result={(p) => ({ ...ownerModel(ws.data, p, ws.currency).plan.profit, label: "Monthly profit" })} />
       <div className="grid gap-5 @3xl:grid-cols-2"><Section title="Payments due to me" action={<Button small kind="ghost" onClick={() => go("cashflow")}>Edit</Button>}><DueList items={d.receivables.map((b) => ({ id: b.id, name: b.party, amount: b.amount, due: b.due })).sort((a, b) => a.due.localeCompare(b.due))} empty="Nobody owes you money right now." asOf={d.asOf} /></Section><Section title="Bills and loan payments coming up" action={<Button small kind="ghost" onClick={() => go("cashflow")}>Edit</Button>}><DueList items={upcoming} empty="No bills or loan payments listed." asOf={d.asOf} /></Section></div>
       {ws.scenarios.length > 0 && <Section title="Saved plans" action={<Button small kind="ghost" onClick={() => go("scenarios")}>Open plans</Button>}><Compare columns={ws.scenarios.slice(0, 3).map((s) => ownerColumn(s, ws))} rows={ownerRows(ws)} /></Section>}
       {edit && <Numbers onClose={() => setEdit(false)} />}
