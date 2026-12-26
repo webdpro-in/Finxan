@@ -1,6 +1,12 @@
 //! Turns written text into the sound symbols the voice model reads.
 //! English, Japanese and Chinese are handled here. The other languages use the separate espeak-ng program.
-use std::{collections::HashMap, path::PathBuf, process::Command, sync::OnceLock};
+use std::{
+    collections::HashMap,
+    io::Write,
+    path::PathBuf,
+    process::{Command, Stdio},
+    sync::OnceLock,
+};
 
 type Res<T> = Result<T, String>;
 
@@ -44,8 +50,15 @@ impl Espeak {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
-        // `--` stops text that starts with a dash from being read as an option.
-        let out = cmd.arg(format!("--path={}", self.data.display())).args(["-q", "--ipa", "--tie=^", "-b", "1", "-v", voice, "--", text]).output().map_err(|_| "The pronunciation helper is missing from this build".to_string())?;
+        // The text goes through the helper's input, because Windows damages letters outside English on a command line.
+        // This also stops text that starts with a dash from being read as an option.
+        let missing = |_| "The pronunciation helper is missing from this build".to_string();
+        let mut child = cmd.arg(format!("--path={}", self.data.display())).args(["-q", "--ipa", "--tie=^", "-b", "1", "-v", voice, "--stdin"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(missing)?;
+        // The helper drops the last letter unless a line break follows it. Written from its own thread, so long text can't leave both programs waiting for each other.
+        let (mut input, words) = (child.stdin.take().ok_or("The pronunciation helper could not read this text")?, format!("{text}\n"));
+        let writer = std::thread::spawn(move || input.write_all(words.as_bytes()));
+        let out = child.wait_with_output().map_err(missing)?;
+        let _ = writer.join();
         if !out.status.success() {
             return Err("The pronunciation helper could not read this text".into());
         }

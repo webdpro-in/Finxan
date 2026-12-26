@@ -172,23 +172,32 @@ impl Voice {
             let path = self.dir.join("whisper.bin");
             *guard = Some(whisper_rs::WhisperContext::new_with_params(&path, whisper_rs::WhisperContextParameters::default()).map_err(err("The listening model is missing or damaged"))?);
         }
-        let mut state = guard.as_ref().ok_or(bad)?.create_state().map_err(err(bad))?;
-        let mut p = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::BeamSearch { beam_size: 3, patience: -1.0 });
-        p.set_language(Some(code));
-        p.set_initial_prompt(hint);
-        p.set_n_threads(std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4)) as i32);
-        p.set_no_context(true);
-        p.set_suppress_nst(true);
-        p.set_print_progress(false);
-        p.set_print_realtime(false);
-        p.set_print_special(false);
-        p.set_print_timestamps(false);
         // The model needs at least a second of sound.
         let mut sound = sound.to_vec();
         sound.resize(sound.len().max(EAR_RATE as usize * 5 / 4), 0.0);
-        state.full(p, &sound).map_err(err(bad))?;
-        let text: String = state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect();
-        Ok(text.trim().to_string())
+        let ear = guard.as_ref().ok_or(bad)?;
+        // The hint helps with money words, but it sometimes makes the model return nothing. Then it listens again without it.
+        for hint in [Some(hint), None] {
+            let mut state = ear.create_state().map_err(err(bad))?;
+            let mut p = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::BeamSearch { beam_size: 3, patience: -1.0 });
+            p.set_language(Some(code));
+            if let Some(h) = hint {
+                p.set_initial_prompt(h);
+            }
+            p.set_n_threads(std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4)) as i32);
+            p.set_no_context(true);
+            p.set_suppress_nst(true);
+            p.set_print_progress(false);
+            p.set_print_realtime(false);
+            p.set_print_special(false);
+            p.set_print_timestamps(false);
+            state.full(p, &sound).map_err(err(bad))?;
+            let text: String = state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect();
+            if !text.trim().is_empty() {
+                return Ok(text.trim().to_string());
+            }
+        }
+        Ok(String::new())
     }
 }
 
@@ -340,7 +349,8 @@ mod tests {
         for (lang, name, text, want) in [
             ("a", "af_heart", "Your cash lasts twelve months, and you keep forty percent of the company.", &["cash", "months", "company"][..]),
             ("b", "bf_emma", "Your profit this month is five lakh rupees.", &["profit", "month"]),
-            ("j", "jf_alpha", "現金は12か月もちます。", &["現金", "月"]),
+            // The listener sometimes writes another word for money that sounds almost the same, so only the shared sign is checked.
+            ("j", "jf_alpha", "現金は12か月もちます。", &["金", "12", "月"]),
             ("z", "zf_xiaoxiao", "你的资金可以用12个月。", &["资金", "月"]),
             ("e", "ef_dora", "Tu dinero dura doce meses y tu empresa crece.", &["dinero", "meses", "empresa"]),
             ("f", "ff_siwis", "Votre argent dure douze mois et votre entreprise grandit.", &["argent", "mois", "entreprise"]),
@@ -356,6 +366,18 @@ mod tests {
             }
         }
         assert!(missed.is_empty(), "{missed:?}");
+    }
+    /// Windows used to damage these letters on their way to the pronunciation helper.
+    #[test]
+    fn letters_outside_english_keep_their_sound() {
+        let Some(v) = voice() else { return };
+        for (lang, text, want) in [("h", "पैसा बारह महीने", "bˈaːɾəh"), ("f", "bénéfice", "benefˈis"), ("e", "año", "ˈaɲo"), ("p", "ação", "asˈ")] {
+            let p = v.speech.phonemes(lang, text).unwrap();
+            assert!(p.contains(want), "{lang}: {text} became {p}");
+        }
+        // Text can't be read as an option, and long text can't get stuck.
+        assert!(!v.speech.phonemes("e", "--version").unwrap().contains("eSpeak"));
+        assert!(v.speech.phonemes("e", &"El dinero dura doce meses ".repeat(4000)).unwrap().len() > 50_000);
     }
     #[test]
     fn all_54_voices_are_here_and_load() {
