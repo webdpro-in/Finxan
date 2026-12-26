@@ -1,0 +1,20 @@
+{
+  "name": "@finxan/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build": "vite build && node pack.mjs"
+  },
+  "dependencies": {
+    "@finxan/connect": "workspace:*",
+    "@finxan/engine": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@types/node": "^26.6.12",
+    "vite": "^8.4.6"
+  }
+}

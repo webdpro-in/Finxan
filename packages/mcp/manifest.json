@@ -1,0 +1,22 @@
+{
+  "manifest_version": "0.3",
+  "name": "finxan",
+  "display_name": "finxan",
+  "version": "0.1.0",
+  "description": "Ask about your runway, cash, ownership and returns. finxan does the maths on your computer.",
+  "author": { "name": "finxan" },
+  "icon": "icon.png",
+  "server": { "type": "node", "entry_point": "server/index.js", "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.js"] } },
+  "tools": [
+    { "name": "my_numbers", "description": "Your results from the workspace open in finxan" },
+    { "name": "what_if", "description": "Test a change to your plan" },
+    { "name": "founder_what_if", "description": "Test a change to a founder plan" },
+    { "name": "owner_what_if", "description": "Test a change to a business owner plan" },
+    { "name": "investor_what_if", "description": "Test a change to an investor plan" },
+    { "name": "runway", "description": "How long cash lasts" },
+    { "name": "loan", "description": "Monthly payment and total interest" },
+    { "name": "break_even", "description": "Sales needed to cover fixed costs" },
+    { "name": "returns", "description": "Multiple and yearly return on an investment" }
+  ],
+  "compatibility": { "platforms": ["darwin", "win32", "linux"] }
+}

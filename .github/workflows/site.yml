@@ -1,0 +1,25 @@
+name: Website
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      # Fails here with a clear message until Pages is set to "GitHub Actions" in the repository settings.
+      - id: setup
+        uses: actions/configure-pages@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @finxan/web build
+        env: { NEXT_PUBLIC_BASE: "${{ steps.setup.outputs.base_path }}" }
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: apps/web/out }
+      - id: pages
+        uses: actions/deploy-pages@v4

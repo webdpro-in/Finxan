@@ -1,28 +1,33 @@
-/* Colour jobs: orange = what you are changing, blue = the result, green = pool and good news.
-   Chart steps are darker or lighter than the logo so they stay apart for colour-blind readers. */
+/* One job per logo colour. Blue: buttons, links, today. Orange: what-if and attention. Green: results and success.
+   The bright logo colours are for chart fills, icons and large shapes. Text uses the darker steps.
+   Blue always sits between orange and green in charts, because colour-blind readers mix those two up. */
 :root {
   color-scheme: light;
-  --page: #f4f6f8; --surface: #fff; --raised: #fff; --sunken: #eef1f4; --line: #dce2e8; --edge: #8290a0;
-  --ink: #14202c; --soft: #526071; --act: #17659c; --act-hover: #0f5183; --on-act: #fff; --act-wash: #e6f1f8;
-  --c-blue: #2380c3; --c-orange: #ee8426; --c-green: #35802a; --c-gray: #8a97a5; --c-pale: #bcc6cf;
-  --warn: #9a4700; --warn-wash: #fdf0e3; --bad: #b3261e; --bad-wash: #fcebea; --good: #2b6e21; --good-wash: #eaf4e7;
+  --page: #f6f9fb; --surface: #fff; --raised: #fff; --sunken: #eef3f7; --line: #dde6ec; --edge: #7a8f9e; --sheen: #fff;
+  --ink: #102a3a; --soft: #4a6070; --act: #1a6a9a; --act-hover: #13547b; --on-act: #fff; --act-wash: #e6f1f8; --cta: #1a6a9a; --cta-hover: #13547b; --on-cta: #fff;
+  --c-blue: #2b90c6; --c-orange: #ee872a; --c-green: #6eb147; --c-gray: #8296a4; --c-pale: #bccad4; --track: #e4ecf1;
+  --warn: #a85208; --warn-wash: #fef3e7; --bad: #b42318; --bad-wash: #fdeeec; --good: #3f7a22; --good-wash: #edf6e8;
+  --tile-orange: linear-gradient(135deg, #fff4e8, #fde3c8); --tile-blue: linear-gradient(135deg, #eaf4fa, #d3e8f4); --tile-green: linear-gradient(135deg, #f0f8ec, #dcefd2);
+  --lift: 0 1px 2px rgb(16 42 58 / .04), 0 10px 28px -18px rgb(16 42 58 / .22); --knob: 0 1px 1px rgb(255 255 255 / .9) inset, 0 3px 8px rgb(16 42 58 / .22);
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0f1317; --surface: #151a20; --raised: #1c232b; --sunken: #0b0e12; --line: #2a323c; --edge: #66758a;
-  --ink: #e8edf2; --soft: #9eacba; --act: #62b1e6; --act-hover: #86c5ee; --on-act: #07141e; --act-wash: #17293a;
-  --c-blue: #4a9fdc; --c-orange: #e07d2e; --c-green: #2f7d38; --c-gray: #75828f; --c-pale: #4b5763;
-  --warn: #f2a765; --warn-wash: #2e2115; --bad: #ff8f86; --bad-wash: #331b1a; --good: #83c976; --good-wash: #18281a;
+  --page: #0b1622; --surface: #13222f; --raised: #182a39; --sunken: #0f1c28; --line: #24384a; --edge: #668092; --sheen: #172836;
+  --ink: #f1f6f9; --soft: #a5b7c4; --act: #5bb5e6; --act-hover: #86c9ef; --on-act: #0b1622; --act-wash: #17344a; --cta: #5bb5e6; --cta-hover: #86c9ef; --on-cta: #0b1622;
+  --c-blue: #2b90c6; --c-orange: #e67f26; --c-green: #6eb147; --c-gray: #7b90a0; --c-pale: #4c6273; --track: #22364a;
+  --warn: #f7a654; --warn-wash: #33251a; --bad: #ff9b8f; --bad-wash: #3a2224; --good: #8ccb67; --good-wash: #1c3324;
+  --tile-orange: linear-gradient(135deg, #3b2a1a, #4a3018); --tile-blue: linear-gradient(135deg, #17374d, #122b3d); --tile-green: linear-gradient(135deg, #1d3a2a, #182f24);
+  --lift: 0 1px 0 rgb(255 255 255 / .04) inset, 0 18px 40px -24px #000; --knob: 0 1px 1px rgb(255 255 255 / .35) inset, 0 3px 10px rgb(0 0 0 / .6);
 }
 @theme inline {
   --color-*: initial;
   --color-page: var(--page); --color-surface: var(--surface); --color-raised: var(--raised); --color-sunken: var(--sunken); --color-line: var(--line); --color-edge: var(--edge);
-  --color-ink: var(--ink); --color-soft: var(--soft); --color-act: var(--act); --color-act-hover: var(--act-hover); --color-on-act: var(--on-act); --color-act-wash: var(--act-wash);
+  --color-ink: var(--ink); --color-soft: var(--soft); --color-act: var(--act); --color-act-hover: var(--act-hover); --color-on-act: var(--on-act); --color-act-wash: var(--act-wash); --color-cta: var(--cta); --color-cta-hover: var(--cta-hover); --color-on-cta: var(--on-cta); --color-track: var(--track);
   --color-cblue: var(--c-blue); --color-corange: var(--c-orange); --color-cgreen: var(--c-green); --color-cgray: var(--c-gray); --color-cpale: var(--c-pale);
   --color-warn: var(--warn); --color-warn-wash: var(--warn-wash); --color-bad: var(--bad); --color-bad-wash: var(--bad-wash); --color-good: var(--good); --color-good-wash: var(--good-wash);
   --color-transparent: transparent; --color-current: currentColor;
-  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
-  --radius-sm: 4px; --radius-md: 7px; --radius-lg: 10px;
+  --font-sans: "Inter Variable", system-ui, sans-serif; --font-display: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px;
 }
 @layer base {
   html { font-family: var(--font-sans); background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
@@ -36,24 +41,54 @@
 }
 @layer components {
   .num { font-variant-numeric: tabular-nums; }
-  /* The slant of the logo's cut, used only where something marks a position. */
-  .slant { transform: skewX(-14deg); }
-  .slider { appearance: none; width: 100%; height: 24px; background: none; }
-  .slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--line) var(--fill, 0%)); }
-  .slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--line) var(--fill, 0%)); }
-  .slider::-webkit-slider-thumb { appearance: none; width: 13px; height: 22px; margin-top: -9px; border-radius: 3px; background: var(--c-orange); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--c-orange); transform: skewX(-14deg); }
-  .slider::-moz-range-thumb { width: 10px; height: 18px; border-radius: 3px; background: var(--c-orange); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--c-orange); transform: skewX(-14deg); }
-  .slider:focus-visible { outline-offset: 0; border-radius: 4px; }
-  .field { height: 36px; width: 100%; border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); padding: 0 10px; font-size: 14px; }
+  .display { font-family: var(--font-display); letter-spacing: -.025em; text-wrap: balance; }
+  /* Cards: solid, so numbers stay easy to read. A faint sheen from the top gives depth. */
+  .card { border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(160deg, var(--sheen), var(--surface) 45%); box-shadow: var(--lift); }
+  .tile-orange { background: var(--tile-orange); border-color: transparent; }
+  .tile-blue { background: var(--tile-blue); border-color: transparent; }
+  .tile-green { background: var(--tile-green); border-color: transparent; }
+  .glass { background: color-mix(in srgb, var(--raised) 82%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: var(--lift); }
+  /* Sliders are the one soft, raised control. The visible ring keeps them clear without the shadow. */
+  .slider { appearance: none; width: 100%; height: 28px; background: none; }
+  .slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--track) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--track) var(--fill, 0%)); box-shadow: inset 0 1px 2px rgb(0 0 0 / .14); }
+  .slider::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--track) var(--from, 0%), var(--c-orange) var(--from, 0%), var(--c-orange) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+  .slider::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: var(--raised); border: 5px solid var(--c-orange); box-shadow: var(--knob); }
+  .slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--raised); border: 5px solid var(--c-orange); box-shadow: var(--knob); }
+  .slider:focus-visible { outline-offset: 2px; border-radius: 14px; }
+  .field { height: 40px; width: 100%; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); padding: 0 12px; font-size: 14px; }
   textarea.field { height: auto; padding: 8px 10px; }
   .field[aria-invalid="true"] { border-color: var(--bad); }
-  .grid-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .grid-table { width: 100%; min-width: var(--min, 0); border-collapse: collapse; font-size: 14px; }
   .grid-table th { text-align: left; font-weight: 550; color: var(--soft); font-size: 13px; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: bottom; }
   .grid-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .grid-table tr:last-child td { border-bottom: 0; }
   .grid-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .cards { container: cards / inline-size; }
+  @container cards (max-width: 620px) {
+    .grid-table { display: block; min-width: 0; }
+    .grid-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .grid-table tbody { display: grid; gap: 12px; }
+    .grid-table tr { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px; }
+    .grid-table td, .grid-table .r { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; padding: 7px 0; border: 0; text-align: right; white-space: normal; }
+    .grid-table td:empty { display: none; }
+    .grid-table td::before { content: attr(data-label); margin-right: auto; color: var(--soft); font-size: 13px; font-weight: 400; text-align: left; }
+    .grid-table td:first-child:not(:has(input)) { justify-content: flex-start; font-size: 16px; font-weight: 600; }
+    .grid-table td:first-child:not(:has(input))::before { content: none; }
+  }
 }
+/* The talk button. The ring grows with your voice; the logo's three colours turn slowly while it thinks. */
+.orb { position: relative; display: grid; place-items: center; border-radius: 50%; color: var(--on-cta); }
+.orb::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--cta); }
+.orb::before { content: ""; position: absolute; inset: -5px; z-index: -2; border-radius: 50%; background: conic-gradient(from 210deg, var(--c-orange) 33%, var(--c-blue) 33% 66%, var(--c-green) 66%); transform: scale(calc(1 + var(--level, 0) * .5)); transition: transform .1s linear; }
 @media (prefers-reduced-motion: no-preference) {
+  .orb[data-busy]::before { animation: turn 1.6s linear infinite; }
+  @keyframes turn { to { rotate: 1turn; } }
+  .slide { animation: slide .2s ease-out; }
+  @keyframes slide { from { transform: translateX(-100%); } }
   .rise { animation: rise .18s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .step { animation: step .22s ease-out; }
+  @keyframes step { from { opacity: 0; transform: translateX(14px); } }
+  .grow { transition: height .2s ease-out, width .2s ease-out, stroke-dasharray .2s ease-out, stroke-dashoffset .2s ease-out; }
 }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--raised); backdrop-filter: none; -webkit-backdrop-filter: none; } }

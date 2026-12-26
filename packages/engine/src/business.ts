@@ -36,7 +36,7 @@ function loanTerms(principal: MoneyInput, ratePct: NumInput, term: NumInput, cur
 }
 
 export function emi(principal: MoneyInput, ratePct: NumInput, term: NumInput, currency: Currency): Calc {
-  return calc("emi", "EMI", "P × r × (1 + r)ⁿ ÷ ((1 + r)ⁿ − 1), where r is the yearly rate ÷ 12", () => {
+  return calc("emi", "Monthly loan payment", "P × r × (1 + r)ⁿ ÷ ((1 + r)ⁿ − 1), where r is the yearly rate ÷ 12", () => {
     const { p, rate, n } = loanTerms(principal, ratePct, term, currency);
     const v = money(instalment(p, rate, n).toDecimalPlaces(2), currency);
     return {

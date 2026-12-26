@@ -54,7 +54,63 @@ fn secret(name: &str) -> Res<String> {
     entry(name)?.get_password().map_err(|_| "No key is saved for this connection".to_string())
 }
 
-fn client(seconds: u64) -> Res<reqwest::Client> {
+/// Sign-in tokens for linked spreadsheets. Windows limits each entry to 2,560 bytes, so long tokens are stored in parts.
+#[cfg(not(test))]
+mod tokens {
+    use super::*;
+    const PART: usize = 1000;
+    pub fn set_token(name: &str, value: &str) -> Res<()> {
+        delete_token(name)?;
+        let bytes: Vec<char> = value.chars().collect();
+        for (i, part) in bytes.chunks(PART).enumerate() {
+            let text: String = part.iter().collect();
+            entry(&format!("{name}:{i}"))?.set_password(&text).map_err(|_| "Your system keychain refused to save the sign-in".to_string())?;
+        }
+        Ok(())
+    }
+    pub fn token(name: &str) -> Res<String> {
+        let mut out = String::new();
+        for i in 0..32 {
+            match entry(&format!("{name}:{i}"))?.get_password() {
+                Ok(p) => out.push_str(&p),
+                Err(keyring::Error::NoEntry) => break,
+                Err(_) => return Err("Your system keychain could not be read".into()),
+            }
+        }
+        if out.is_empty() { Err("The sign-in was removed. Connect the spreadsheet again.".into()) } else { Ok(out) }
+    }
+    pub fn delete_token(name: &str) -> Res<()> {
+        for i in 0..32 {
+            match entry(&format!("{name}:{i}"))?.delete_credential() {
+                Ok(()) => {}
+                Err(keyring::Error::NoEntry) => break,
+                Err(_) => return Err("Your system keychain refused to delete the sign-in".into()),
+            }
+        }
+        Ok(())
+    }
+}
+/// Tests never touch the real keychain.
+#[cfg(test)]
+mod tokens {
+    use super::Res;
+    use std::{collections::HashMap, sync::Mutex};
+    static KEPT: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+    pub fn set_token(name: &str, value: &str) -> Res<()> {
+        KEPT.lock().unwrap().get_or_insert_default().insert(name.into(), value.into());
+        Ok(())
+    }
+    pub fn token(name: &str) -> Res<String> {
+        KEPT.lock().unwrap().get_or_insert_default().get(name).cloned().ok_or("none".into())
+    }
+    pub fn delete_token(name: &str) -> Res<()> {
+        KEPT.lock().unwrap().get_or_insert_default().remove(name);
+        Ok(())
+    }
+}
+pub use tokens::{delete_token, set_token, token};
+
+pub fn client(seconds: u64) -> Res<reqwest::Client> {
     // Redirects are off so a key can never be forwarded to another host.
     reqwest::Client::builder()
         .timeout(Duration::from_secs(seconds))
@@ -64,7 +120,7 @@ fn client(seconds: u64) -> Res<reqwest::Client> {
         .map_err(|_| "Could not start a secure connection".to_string())
 }
 
-async fn send(req: reqwest::RequestBuilder) -> Res<Reply> {
+pub async fn send(req: reqwest::RequestBuilder) -> Res<Reply> {
     let res = req.send().await.map_err(|err| {
         // reqwest errors can hold the URL, so only the kind of failure is reported.
         if err.is_timeout() { "The service took too long to answer" } else { "Could not reach the service. Check your internet connection." }.to_string()

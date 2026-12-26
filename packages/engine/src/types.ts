@@ -1,5 +1,5 @@
 /** Every number the app shows is a `Calc`: a value plus how it was reached. */
-export type Currency = "INR" | "USD";
+export type Currency = import("./currency").CurrencyCode;
 
 /** Where an input came from. "Calculated" marks a value the engine derived earlier. */
 export type Source = "connected" | "imported" | "entered" | "assumed" | "calculated";

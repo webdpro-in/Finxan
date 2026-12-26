@@ -75,7 +75,7 @@ export function ownerModel(data: OwnerData, s: OwnerScenario, currency: Currency
   const newEmi = hasLoan ? emi(m(s.newLoan), rate, term, currency) : null;
 
   const standing: CashEvent[] = [
-    ...data.loans.map((l): CashEvent => ({ month: 1, label: `${l.name} EMI`, kind: "loan", monthlyCost: l.emi, untilMonth: Math.max(0, +l.monthsLeft.value || 0) })),
+    ...data.loans.map((l): CashEvent => ({ month: 1, label: `${l.name} payment`, kind: "loan", monthlyCost: l.emi, untilMonth: Math.max(0, +l.monthsLeft.value || 0) })),
     ...data.receivables.map((b): CashEvent => ({ month: monthIndex(data.asOf, b.due), label: `Payment from ${b.party}`, kind: "receipt", once: b.amount })),
     ...data.payables.map((b): CashEvent => ({ month: monthIndex(data.asOf, b.due), label: `Bill from ${b.party}`, kind: "bill", once: { ...b.amount, amount: negate(b.amount.amount) } })),
   ];
@@ -84,7 +84,7 @@ export function ownerModel(data: OwnerData, s: OwnerScenario, currency: Currency
   if (isPositive(s.hireCost)) decision.push({ month: 1, label: "New hire", kind: "hire", monthlyCost: m(s.hireCost) });
   if (hasLoan) {
     decision.push({ month: 1, label: "New loan", kind: "loan", once: m(s.newLoan) });
-    if (newEmi?.value.kind === "money") decision.push({ month: 1, label: "New loan EMI", kind: "loan", monthlyCost: { amount: newEmi.value.amount, currency, source: "calculated" }, untilMonth: +s.loanMonths });
+    if (newEmi?.value.kind === "money") decision.push({ month: 1, label: "New loan payment", kind: "loan", monthlyCost: { amount: newEmi.value.amount, currency, source: "calculated" }, untilMonth: +s.loanMonths });
   }
 
   const today = side(data, NO_CHANGE, currency, standing, false);
@@ -151,7 +151,7 @@ function side(d: OwnerData, s: OwnerScenario, currency: Currency, events: CashEv
       value: $(x.expenses),
       working: `${f($(x.variable))} + ${f($(x.fc))} + ${f($(x.hire))} + ${f($(x.interest))} = ${f($(x.expenses))}`,
       inputs: [moneyRef("Cost per unit", unitCost), numberRef("Sales a month", units), moneyRef("Fixed costs", fixed), ref("New hire", $(x.hire), "assumed"), ref("Loan interest this month", $(x.interest))],
-      assumptions: ["Only the interest part of an EMI is an expense. The rest repays the loan and affects cash, not profit."],
+      assumptions: ["Only the interest part of a loan payment is an expense. The rest repays the loan and affects cash, not profit."],
     };
   });
   const profit = calc("profit", "Net profit", "Revenue − expenses", () => {

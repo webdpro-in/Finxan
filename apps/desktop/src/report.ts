@@ -1,4 +1,4 @@
-import { founderModel, formatDate, formatMoney, formatValue, investorModel, ownerModel, D, type Calc, type Value } from "@finxan/engine";
+import { CURRENCIES, currencySymbol, founderModel, formatDate, formatMoney, formatValue, investorModel, ownerModel, D, type Calc, type Value } from "@finxan/engine";
 import { jsPDF } from "jspdf";
 import { ROLE_NAME, today, type Workspace } from "./model";
 
@@ -17,8 +17,8 @@ export function reportSections(ws: Workspace): ReportSection[] {
   return [{ title: "Portfolio today", results: [r.invested, r.value, r.estimated, r.realised, r.moic, r.irr] }, { title: "What-if exit", results: [r.exit.proceeds, r.exit.moic, r.exit.irr] }, { title: "Holdings", results: r.holdings.map((h) => ({ ...h.value, label: `${h.holding.company} (${h.holding.status})` })) }];
 }
 
-/** The PDF's built-in font has no rupee sign or typographic minus, so those are written as plain text. */
-const plain = (s: string) => s.replace(/₹/g, "INR ").replace(/−/g, "-").replace(/→/g, "to").replace(/÷/g, "/").replace(/ⁿ/g, "^n").replace(/Σ/g, "Sum of").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
+/** The PDF's built-in font has few currency signs and no typographic minus, so the rest are written as plain text. */
+const plain = (s: string) => CURRENCIES.reduce((t, c) => { const sign = currencySymbol(c).trim(); return /^[\x20-\x7E£¥]+$/.test(sign) ? t : t.replaceAll(sign, `${c} `); }, s).replace(/\u00a0/g, " ").replace(/−/g, "-").replace(/→/g, "to").replace(/÷/g, "/").replace(/ⁿ/g, "^n").replace(/Σ/g, "Sum of").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
 const full = (v: Value) => (v.kind === "money" ? formatMoney(new D(v.amount), v.currency, "full") : formatValue(v));
 
 export function buildReport(ws: Workspace): ArrayBuffer {

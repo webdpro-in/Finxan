@@ -1,5 +1,6 @@
 export * from "./types";
 export { D, convert, numeric, type Dec, type FxRate } from "./money";
+export * from "./currency";
 export * from "./dates";
 export * from "./format";
 export { netBurn, runway, forecast, cashResult, runwayChange, HORIZON, type CashEvent, type CashMonth, type CashPlan, type CashResult } from "./cash";

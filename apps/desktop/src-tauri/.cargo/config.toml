@@ -1,0 +1,6 @@
+[env]
+# Build for every Apple silicon Mac, not only the one doing the build.
+GGML_NATIVE = "OFF"
+GGML_CPU_ARM_ARCH = "armv8.2-a+dotprod"
+# The voice library needs this version. Keep it the same as minimumSystemVersion in tauri.conf.json.
+MACOSX_DEPLOYMENT_TARGET = "13.4"

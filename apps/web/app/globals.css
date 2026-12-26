@@ -1,18 +1,64 @@
 @import "tailwindcss";
-@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
 @import "@finxan/ui/theme.css";
 @source "../../../packages/ui/src";
 
 @layer components {
-  .wrap { width: min(1160px, 100% - 48px); margin-inline: auto; }
+  .wrap { width: min(1240px, 100% - 32px); margin-inline: auto; }
   .link { color: var(--act); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .link:hover { color: var(--act-hover); }
-  .cta { display: inline-flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 7px; font-weight: 600; white-space: nowrap; }
-  .cta-main { background: var(--act); color: var(--on-act); }
-  .cta-main:hover { background: var(--act-hover); }
+  .cta { display: inline-flex; align-items: center; gap: 12px; height: 50px; padding: 0 22px; border-radius: 999px; font-weight: 600; white-space: nowrap; transition: background .15s; }
+  .cta-main { background: var(--cta); color: var(--on-cta); }
+  .cta-main:hover { background: var(--cta-hover); }
   .cta-quiet { border: 1px solid var(--edge); background: var(--surface); }
   .cta-quiet:hover { background: var(--sunken); }
-  .prose h2 { font-size: 1.35rem; font-weight: 600; margin-top: 2.6rem; scroll-margin-top: 90px; }
+  .cta svg { transition: transform .18s; }
+  .cta:hover svg { transform: translateX(3px); }
+  .headline { font-family: var(--font-display); font-stretch: 82%; font-weight: 680; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; }
+  .sec { padding-top: clamp(88px, 10vw, 144px); }
+  /* Section labels are words, not pills, so nothing but a button looks like one. The slanted bar is the logo's cut. */
+  .eyebrow { display: flex; align-items: center; gap: 10px; width: fit-content; font-size: 15px; font-weight: 600; color: var(--act); }
+  .eyebrow::before { content: ""; width: 16px; height: 10px; background: var(--c-orange); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); }
+  /* A real capture of the app. On small screens it runs off the right edge, so its words stay readable. */
+  .shot { position: absolute; top: clamp(24px, 5vw, 64px); left: clamp(16px, 7vw, 100px); right: clamp(16px, 7vw, 100px); overflow: hidden; border-radius: 16px 16px 0 0; box-shadow: 0 30px 70px -10px rgb(6 24 12 / .55); }
+  .shot img { width: 100%; height: auto; }
+  .shot .dark, [data-theme="dark"] .shot .light { display: none; }
+  [data-theme="dark"] .shot .dark { display: block; }
+  @media (max-width: 767px) { .shot { right: auto; width: 720px; } }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .stats > div { padding: 18px 20px; border-left: 1px solid var(--line); }
+  .stats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .stats > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  @media (min-width: 768px) { .stats { grid-template-columns: repeat(4, 1fr); } .stats > div { padding-block: 0; border-top: 0 !important; } .stats > div:nth-child(3) { padding-left: 20px; border-left: 1px solid var(--line); } }
+  .panel { position: relative; overflow: hidden; border-radius: 24px; }
+  /* The logo's diagonal, used once at the top and once at the end. */
+  .hero { margin-top: -72px; padding-top: 72px; background: linear-gradient(180deg, var(--tb1), var(--tb2)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5vw), 0 100%); }
+  .cut { border-radius: 24px 24px 0 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px), 0 100%); }
+  .t-orange { background: linear-gradient(160deg, var(--to1), var(--to2)); }
+  .t-blue { background: linear-gradient(180deg, var(--tb1), var(--tb2)); }
+  .t-green { background: linear-gradient(160deg, var(--tg1), var(--tg2)); }
+  .line { display: block; overflow: hidden; padding-bottom: .08em; margin-bottom: -.08em; }
+  .line > span { display: block; animation: line .6s cubic-bezier(.2,.7,.2,1) backwards; }
+  @keyframes line { from { transform: translateY(105%); } }
+  .hero-bar { transform-origin: bottom; transition: height .35s cubic-bezier(.2,.7,.2,1); animation: up .7s cubic-bezier(.2,.7,.2,1) backwards; }
+  .play .a-draw { stroke-dasharray: 1; animation: draw 1.9s ease-in-out backwards; }
+  .play .a-fade { animation: fade .6s ease-out backwards; }
+  .play .a-pop { transform-box: fill-box; transform-origin: center; animation: pop .35s ease-out backwards; }
+  .play .a-grow { transform-box: fill-box; transform-origin: bottom; animation: up .6s cubic-bezier(.2,.7,.2,1) backwards; }
+  .play .a-wide { transform-box: fill-box; transform-origin: left; animation: wide 1.1s cubic-bezier(.2,.7,.2,1) backwards; }
+  .play .a-drop { animation: drop .9s ease-in .5s backwards; }
+  .play .a-in { animation: in .7s cubic-bezier(.2,.7,.2,1) backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.7); } }
+  @keyframes up { from { transform: scaleY(0); } }
+  @keyframes wide { from { transform: scaleX(.12); } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-80px); } }
+  @keyframes in { from { opacity: 0; transform: translateX(var(--x)); } }
+  [data-wait] { opacity: 0; transform: translateY(12px); }
+  [data-shown] { transition: opacity .4s ease-out, transform .4s ease-out; }
+  .prose h2 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; margin-top: 2.6rem; scroll-margin-top: 90px; }
   .prose h3 { font-weight: 600; margin-top: 1.6rem; }
   .prose p, .prose li { line-height: 1.65; }
   .prose p { margin-top: .75rem; }
@@ -21,3 +67,8 @@
   .prose ol { list-style: decimal; }
   .prose li::marker { color: var(--soft); }
 }
+
+:root { --to1: #fff4e7; --to2: #fbdcb9; --tb1: #dbecf6; --tb2: #eef6fb; --tg1: #eff8ea; --tg2: #cfe9c2; }
+[data-theme="dark"] { --to1: #2c1a09; --to2: #4a2908; --tb1: #17374d; --tb2: #10222f; --tg1: #10240d; --tg2: #1d4417; }
+html { scroll-padding-top: 88px; }
+@media (prefers-reduced-motion: reduce) { .line > span, .hero-bar, .play * { animation: none !important; } .hero-bar, .cta svg { transition: none; } }

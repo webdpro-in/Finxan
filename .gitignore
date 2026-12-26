@@ -13,3 +13,10 @@ next-env.d.ts
 *.key.pub
 .DS_Store
 apps/desktop/src-tauri/release.conf.json
+
+# Voice files. `node apps/desktop/scripts/voice.mjs` downloads and checks them.
+*.pth
+apps/desktop/src-tauri/voice/
+
+# Copied from packages when the site is built.
+apps/web/public/live/lib/

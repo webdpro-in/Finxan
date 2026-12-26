@@ -13,7 +13,7 @@ jobs:
       max-parallel: 1 # each job adds its platform to the same latest.json
       matrix:
         include:
-          - { os: macos-latest, args: "--target universal-apple-darwin", targets: "aarch64-apple-darwin x86_64-apple-darwin" }
+          - { os: macos-latest, args: "--target aarch64-apple-darwin", targets: "aarch64-apple-darwin" } # The voice library has no ready-made Intel Mac build.
           - { os: windows-latest, args: "", targets: "" }
           - { os: ubuntu-22.04, args: "", targets: "" }
     runs-on: ${{ matrix.os }}
@@ -29,7 +29,7 @@ jobs:
           v=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match version $v"; exit 1; }
       - if: startsWith(matrix.os, 'ubuntu')
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libasound2-dev cmake
       - if: matrix.targets != ''
         run: rustup target add ${{ matrix.targets }}
       - uses: pnpm/action-setup@v6
@@ -37,6 +37,7 @@ jobs:
         with: { node-version: 22 }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: node apps/desktop/scripts/voice.mjs
       - name: Turn on signed updates for this build
         shell: bash
         env: { PUB: "${{ vars.TAURI_UPDATER_PUBKEY }}" }

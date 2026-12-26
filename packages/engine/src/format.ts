@@ -1,7 +1,7 @@
+import { currencyPlaces, currencySymbol, isCurrency } from "./currency";
 import { D, type Dec } from "./money";
 import type { Currency, Value } from "./types";
 
-const SYMBOL: Record<Currency, string> = { INR: "₹", USD: "$" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Rounds to `places` and drops trailing zeros. */
@@ -10,7 +10,7 @@ export function trim(value: Dec, places = 2): string {
   return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 }
 
-/** 12,34,567.89 for INR and 1,234,567.89 for USD. */
+/** 12,34,567.89 for rupees and 1,234,567.89 for everything else. */
 export function group(value: Dec, currency: Currency, places = 2): string {
   const [whole = "0", frac] = value.abs().toFixed(places).split(".");
   const last3 = whole.slice(-3);
@@ -19,26 +19,23 @@ export function group(value: Dec, currency: Currency, places = 2): string {
   return (head ? `${head},` : "") + last3 + (frac && +frac ? `.${frac}` : "");
 }
 
-const UNITS: Record<Currency, [string, string][]> = {
-  INR: [["10000000", " cr"], ["100000", " lakh"]],
-  USD: [["1000000000", "B"], ["1000000", "M"], ["1000", "K"]],
-};
+const LAKH: [string, string][] = [["10000000", " cr"], ["100000", " lakh"]], THOUSAND: [string, string][] = [["1000000000000", "T"], ["1000000000", "B"], ["1000000", "M"], ["1000", "K"]];
 
 export function formatMoney(value: Dec, currency: Currency, style: "short" | "full" = "short"): string {
-  const abs = value.abs();
+  const abs = value.abs(), symbol = currencySymbol(currency), places = currencyPlaces(currency), units = currency === "INR" ? LAKH : THOUSAND;
   const sign = value.isNegative() && !value.isZero() ? "−" : "";
-  if (style === "full") return sign + SYMBOL[currency] + group(abs, currency);
-  for (const [i, [size, name]] of UNITS[currency].entries()) {
+  if (style === "full") return sign + symbol + group(abs, currency, places);
+  for (const [i, [size, name]] of units.entries()) {
     const scaled = abs.div(size);
     // Move up a unit when the smaller one would round to it: 99.9999 lakh reads "1 cr", not "100 lakh".
-    const smaller = UNITS[currency][i + 1]?.[0];
+    const smaller = units[i + 1]?.[0];
     const rounded = smaller ? abs.div(smaller).toDecimalPlaces(2).times(smaller) : abs;
     if (rounded.gte(size)) {
       const text = trim(scaled);
-      return sign + SYMBOL[currency] + (scaled.gte(1000) ? group(new D(text), currency) : text) + name;
+      return sign + symbol + (scaled.gte(1000) ? group(new D(text), currency) : text) + name;
     }
   }
-  return sign + SYMBOL[currency] + group(abs, currency, abs.gte(100) ? 0 : 2);
+  return sign + symbol + group(abs, currency, abs.gte(100) ? 0 : places);
 }
 
 export function formatDate(iso: string): string {
@@ -74,14 +71,25 @@ const WORDS: Record<string, string> = {
   m: "1000000", mn: "1000000", million: "1000000",
   cr: "10000000", crore: "10000000", crores: "10000000",
   b: "1000000000", bn: "1000000000", billion: "1000000000",
+  t: "1000000000000", tn: "1000000000000", trillion: "1000000000000",
 };
 
-/** Reads what people type: "60 lakh", "₹2.5 cr", "1,20,000", "$1.2M". Null when unclear. */
+/** Turns 1,234.5 or 1.234,5 or 1 234,5 or 1'234.5 into plain digits. Null when the separators don't fit any of them. */
+function digitsOf(raw: string): string | null {
+  const t = raw.replace(/(\d)[\s'’](?=\d{3}(?!\d))/g, "$1");
+  if (/^\d*\.?\d+$/.test(t)) return t;
+  if (/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(t)) return t.replace(/,/g, "");
+  if (/^\d+,\d{1,2}$/.test(t)) return t.replace(",", ".");
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) && (t.includes(",") || t.split(".").length > 2)) return t.replace(/\./g, "").replace(",", ".");
+  return null;
+}
+/** Reads what people type: "60 lakh", "€2.5M", "1,20,000", "1.234,56", "CHF 500". Null when unclear. */
 export function parseAmount(text: string): string | null {
-  const m = /^([-+−]?)\s*[₹$]?\s*([\d,]*\.?\d+|[\d,]+)\s*([a-z]*)\.?$/i.exec(text.trim().replace(/^(rs\.?|inr|usd)\s*/i, ""));
-  if (!m) return null;
-  const digits = m[2]!.replace(/,/g, "");
-  if (!/^\d*\.?\d+$/.test(digits)) return null;
+  const code = (s: string) => (isCurrency(s.trim().toUpperCase()) ? "" : s);
+  const t = text.trim().replace(/^rs\.?\s*/i, "").replace(/^[a-z]{3}(?![a-z])\s*/i, code).replace(/\s*(?<![a-z])[a-z]{3}$/i, code).trim();
+  const m = /^([-+−]?)\s*(?:[a-z]{0,3}[^\p{L}\p{N}\s.,'’+−-]|zł)?\s*([\d.,\s'’]*\d)\s*([a-z]*)\.?\s*[€£₹¥₩₪₫₦₱₺₴฿₸₾₽$]?$/iu.exec(t);
+  const digits = m && digitsOf(m[2]!.trim());
+  if (!m || !digits) return null;
   const word = m[3]!.toLowerCase();
   const scale = word ? WORDS[word] : "1";
   if (!scale) return null;

@@ -23,6 +23,7 @@ export class KnownNumbers {
   addText(text: string): this {
     for (const n of findNumbers(text)) this.values.push(n.value);
     for (const d of text.match(/\d{4}-\d{2}-\d{2}/g) ?? []) this.dates.add(d);
+    for (const w of text.toLowerCase().match(/[a-z]+/g) ?? []) if (w in SPELLED) this.values.push(new D(SPELLED[w]!));
     return this;
   }
 
@@ -38,12 +39,14 @@ export class KnownNumbers {
 const SCALE: Record<string, string> = {
   k: "1000", thousand: "1000", l: "100000", lac: "100000", lakh: "100000", lakhs: "100000", m: "1000000", million: "1000000",
   cr: "10000000", crore: "10000000", crores: "10000000", b: "1000000000", bn: "1000000000", billion: "1000000000",
+  t: "1000000000000", tn: "1000000000000", trillion: "1000000000000",
 };
+const SPELLED: Record<string, number> = Object.fromEntries("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ").map((w, i) => [w, i + 1]).concat([["thirty", 30], ["forty", 40], ["fifty", 50]]));
 interface Found { raw: string; value: Dec; scale: Dec; places: number }
 
 function findNumbers(text: string): Found[] {
   const out: Found[] = [];
-  const re = /(\d[\d,]*(?:\.\d+)?)(\s?(?:thousand|lakhs?|lac|crores?|million|billion|cr|bn|[klmb])\b)?/gi;
+  const re = /(\d[\d,]*(?:\.\d+)?)(\s?(?:thousand|lakhs?|lac|crores?|million|billion|trillion|cr|bn|tn|[klmbt])\b)?/gi;
   for (const m of text.matchAll(re)) {
     const digits = m[1]!.replace(/,/g, "");
     const scale = new D(SCALE[(m[2] ?? "").trim().toLowerCase()] ?? 1);

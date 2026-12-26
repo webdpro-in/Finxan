@@ -33,6 +33,21 @@ CREATE TABLE sync_state (
   state        TEXT NOT NULL,
   PRIMARY KEY (workspace_id, provider)
 );
+", "
+-- Any currency, not only rupees and dollars. SQLite can only change a rule by rebuilding the table.
+CREATE TABLE workspace_new (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  role       TEXT NOT NULL CHECK (role IN ('founder','owner','investor')),
+  currency   TEXT NOT NULL CHECK (currency GLOB '[A-Z][A-Z][A-Z]'),
+  is_sample  INTEGER NOT NULL DEFAULT 0,
+  body       TEXT NOT NULL CHECK (json_valid(body)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO workspace_new SELECT id,name,role,currency,is_sample,body,created_at,updated_at FROM workspace ORDER BY rowid;
+DROP TABLE workspace;
+ALTER TABLE workspace_new RENAME TO workspace;
 "];
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
@@ -71,7 +86,8 @@ impl Db {
     /// Copies the database before changing its schema, and applies each step in a transaction.
     fn open_with(path: &Path, migrations: &[&str]) -> Res<Self> {
         let mut c = Connection::open(path).map_err(e)?;
-        c.pragma_update(None, "foreign_keys", true).map_err(e)?;
+        // Off while the schema changes, or rebuilding a table would delete the rows that belong to it.
+        c.pragma_update(None, "foreign_keys", false).map_err(e)?;
         let have: usize = c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).map_err(e)? as usize;
         if have > migrations.len() {
             return Err("This data was saved by a newer version of finxan. Install the latest version to open it. Nothing was changed.".into());
@@ -86,8 +102,13 @@ impl Db {
             let tx = c.transaction().map_err(e)?;
             tx.execute_batch(sql).map_err(e)?;
             tx.pragma_update(None, "user_version", (i + 1) as i64).map_err(e)?;
+            let broken = tx.prepare("PRAGMA foreign_key_check").and_then(|mut s| s.exists([])).map_err(e)?;
+            if broken {
+                return Err("Your data could not be updated to this version. Nothing was changed.".into());
+            }
             tx.commit().map_err(e)?;
         }
+        c.pragma_update(None, "foreign_keys", true).map_err(e)?;
         Ok(Db(c))
     }
 
@@ -207,23 +228,43 @@ mod tests {
     fn migration_backs_up_first_and_keeps_data() {
         let t = Tmp::new("migrate");
         Db::open(&t.db()).unwrap().save_workspace(&ws("a")).unwrap();
-        let next = [MIGRATIONS[0], "ALTER TABLE workspace ADD COLUMN note TEXT"];
+        let next = [MIGRATIONS[0], MIGRATIONS[1], "ALTER TABLE workspace ADD COLUMN note TEXT"];
         assert_eq!(Db::open_with(&t.db(), &next).unwrap().workspaces().unwrap(), vec![ws("a")]);
-        assert_eq!(Db::open(&backup_path(&t.db(), 1)).unwrap().workspaces().unwrap(), vec![ws("a")]);
+        assert_eq!(Db::open(&backup_path(&t.db(), 2)).unwrap().workspaces().unwrap(), vec![ws("a")]);
+    }
+
+    #[test]
+    fn any_currency_is_kept_and_old_data_survives_the_change() {
+        let t = Tmp::new("currency");
+        {
+            let mut old = Db::open_with(&t.db(), &MIGRATIONS[..1]).unwrap();
+            old.save_workspace(&ws("a")).unwrap();
+            old.save_workspace(&ws("b")).unwrap();
+            old.save_payments("a", "stripe", &[pay("1", "5"), pay("2", "6")], "{}").unwrap();
+            assert!(old.save_workspace(&Workspace { currency: "EUR".into(), ..ws("c") }).is_err());
+        }
+        let db = Db::open(&t.db()).unwrap();
+        assert_eq!(db.workspaces().unwrap(), vec![ws("a"), ws("b")]);
+        assert_eq!(db.payments("a").unwrap().len(), 2);
+        db.save_workspace(&Workspace { currency: "EUR".into(), ..ws("a") }).unwrap();
+        assert_eq!(db.workspaces().unwrap()[0].currency, "EUR");
+        assert!(db.save_workspace(&Workspace { currency: "euro".into(), ..ws("d") }).is_err());
+        db.delete_workspace("a").unwrap();
+        assert!(db.payments("a").unwrap().is_empty());
     }
 
     #[test]
     fn failed_migration_changes_nothing() {
         let t = Tmp::new("fail");
         Db::open(&t.db()).unwrap().save_workspace(&ws("a")).unwrap();
-        assert!(Db::open_with(&t.db(), &[MIGRATIONS[0], "DROP TABLE workspace; NOT SQL"]).is_err());
+        assert!(Db::open_with(&t.db(), &[MIGRATIONS[0], MIGRATIONS[1], "DROP TABLE workspace; NOT SQL"]).is_err());
         assert_eq!(Db::open(&t.db()).unwrap().workspaces().unwrap(), vec![ws("a")]);
     }
 
     #[test]
     fn refuses_data_from_a_newer_version() {
         let t = Tmp::new("newer");
-        Db::open_with(&t.db(), &[MIGRATIONS[0], "CREATE TABLE later (x)"]).unwrap();
+        Db::open_with(&t.db(), &[MIGRATIONS[0], MIGRATIONS[1], "CREATE TABLE later (x)"]).unwrap();
         assert!(Db::open(&t.db()).is_err());
     }
 

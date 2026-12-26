@@ -1,0 +1,14 @@
+The live voice on this site uses these separate works, unmodified:
+
+Kokoro-82M voice model (Apache License 2.0)
+  https://huggingface.co/hexgrad/Kokoro-82M
+  Browser version: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+kokoro-js (Apache License 2.0)
+  https://github.com/hexgrad/kokoro
+phonemizer.js (Apache License 2.0), which contains eSpeak NG (GNU General Public License v3.0 or later)
+  https://github.com/xenova/phonemizer.js
+  https://github.com/espeak-ng/espeak-ng
+Transformers.js (Apache License 2.0)
+  https://github.com/huggingface/transformers.js
+ONNX Runtime Web (MIT License)
+  https://github.com/microsoft/onnxruntime

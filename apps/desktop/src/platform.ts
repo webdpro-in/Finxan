@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { PaymentRecord } from "@finxan/engine";
-import type { AIProviderId, Reply, SyncState } from "@finxan/connect";
+import type { AIProviderId, Book, Reply, SheetLink, SyncState } from "@finxan/connect";
 import type { Workspace } from "./model";
 
 /** The desktop app stores data in SQLite. A plain browser (used for development and UI tests) uses localStorage. */
@@ -76,3 +76,31 @@ export async function saveReport(name: string, bytes: ArrayBuffer): Promise<stri
   return `${name}.pdf`;
 }
 export const updatesConfigured = (): Promise<boolean> => (inApp ? invoke("updates_configured") : Promise.resolve(false));
+
+/** Things that only the desktop app can do outside its own window. */
+export const outside = {
+  share: (json: string | null): Promise<void> => (inApp ? invoke("share_with_claude", { json }) : Promise.resolve()),
+  addon: (): Promise<string> => (inApp ? invoke("open_claude_addon") : desktopOnly()),
+  open: (what: "chatgpt" | "claude" | "claude-download"): Promise<void> => {
+    if (inApp) return invoke("open_external", { what });
+    window.open({ chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", "claude-download": "https://claude.com/download" }[what], "_blank", "noopener");
+    return Promise.resolve();
+  },
+};
+
+/** Linked spreadsheets. The page never sees a file path or a sign-in token. */
+const call = <T,>(name: string, args: Record<string, unknown> = {}): Promise<T> => (inApp ? invoke<T>(name, args) : Promise.reject(new Error("Linking a spreadsheet needs the finxan desktop app.")));
+export interface FileChoice { id: string; name: string; modified: string }
+export const sheets = {
+  pick: (workspace: string) => call<boolean>("sheet_pick", { workspace }),
+  read: (workspace: string) => call<Book>("sheet_read", { workspace }),
+  modified: (workspace: string) => call<string>("sheet_modified", { workspace }),
+  open: (workspace: string) => call<void>("sheet_open", { workspace }),
+  unlink: (workspace: string) => call<void>("sheet_unlink", { workspace }),
+  ready: (kind: "google" | "microsoft") => (inApp ? call<boolean>("sheet_ready", { kind }) : Promise.resolve(false)),
+  connect: (workspace: string, kind: "google" | "microsoft") => call<FileChoice[]>("sheet_connect", { workspace, kind }),
+  choose: (workspace: string, id: string) => call<void>("sheet_choose", { workspace, id }),
+  cancel: () => call<void>("sheet_cancel"),
+  link: async (workspace: string): Promise<SheetLink | null> => { const v = await store.setting(`sheet:${workspace}`); return v ? (JSON.parse(v) as SheetLink) : null; },
+  save: (workspace: string, link: SheetLink | null) => store.setSetting(`sheet:${workspace}`, link ? JSON.stringify(link) : ""),
+};

@@ -1,18 +1,20 @@
 "use client";
-import { formatMoney, formatValue, D, type Calc, type Currency, type FounderData, type FounderResult, type FounderScenario } from "@finxan/engine";
+import { currencySize, formatMoney, formatValue, D, type Calc, type Currency, type FounderData, type FounderResult, type FounderScenario } from "@finxan/engine";
 import { Slider } from "./basics";
 import { OwnershipBars, type Slice } from "./charts";
 
 const short = (c: Currency) => (v: string) => formatMoney(new D(v || 0), c);
-export const RANGE: Record<Currency, { raise: number; pre: number; step: number; hire: number; exit: number }> = {
-  INR: { raise: 100_000_000, pre: 400_000_000, step: 1_000_000, hire: 500_000, exit: 5_000_000_000 },
-  USD: { raise: 10_000_000, pre: 40_000_000, step: 100_000, hire: 25_000, exit: 500_000_000 },
-};
+/** Slider limits. People can still type any amount. */
+export function rangeFor(c: Currency) {
+  if (c === "INR") return { raise: 100_000_000, pre: 400_000_000, step: 1_000_000, hire: 500_000, exit: 5_000_000_000 };
+  const k = currencySize(c);
+  return { raise: 10_000_000 * k, pre: 40_000_000 * k, step: 100_000 * k, hire: 25_000 * k, exit: 500_000_000 * k };
+}
 
 /** The five founder what-if sliders. The app and the website demo share this. */
 export function FounderSliders({ plan, onChange, currency }: { plan: FounderScenario; onChange: (p: FounderScenario) => void; currency: Currency }) {
   const set = (k: keyof FounderScenario) => (v: string) => onChange({ ...plan, [k]: v });
-  const r = RANGE[currency], money = short(currency);
+  const r = rangeFor(currency), money = short(currency);
   return (
     <div className="space-y-4">
       <Slider label="Revenue growth" value={plan.growthPct} onChange={set("growthPct")} min={-10} max={30} step={0.5} format={(v) => `${v.replace("-", "−")}% a month`} />
@@ -39,7 +41,9 @@ export function ownershipSlices(data: FounderData, r: FounderResult): Slice[] {
     list.push({ id: "new", name: "New investor", now: null, after: r.round.investorPct, color: "var(--c-orange)" });
     if (!data.holders.some((h) => h.kind === "pool")) list.push({ id: "pool", name: "ESOP pool", now: null, after: r.round.pool, color: "var(--c-green)" });
   }
-  return list;
+  // Keep blue or grey between orange and green, all the way round.
+  const rank = (x: Slice) => (x.color === "var(--c-orange)" ? 0 : x.id === "me" ? 1 : x.color === "var(--c-green)" ? 2 : 3);
+  return list.sort((a, b) => rank(a) - rank(b));
 }
 export const FounderOwnership = ({ data, result }: { data: FounderData; result: FounderResult }) => <OwnershipBars slices={ownershipSlices(data, result)} hasRound={!!result.round} />;
 

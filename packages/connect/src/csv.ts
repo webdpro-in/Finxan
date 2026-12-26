@@ -1,4 +1,4 @@
-import { convert, D, parseDate, toISO, type Currency, type FxRate, type Holding, type PaymentRecord } from "@finxan/engine";
+import { convert, D, isCurrency, parseDate, toISO, type Currency, type FxRate, type Holding, type PaymentRecord } from "@finxan/engine";
 
 /** RFC 4180 style parser: quotes, escaped quotes, commas and line breaks inside quotes. */
 export function parseCsv(text: string): string[][] {
@@ -80,7 +80,7 @@ export function razorpayCsv(text: string, unit: "rupees" | "paise"): Imported<Pa
 
 export const HOLDINGS_TEMPLATE =
   "company,invested,date,ownership_pct,valuation,valuation_date,status,proceeds,proceeds_date,currency,fx_rate,fx_date\n" +
-  "Example Co,1000000,2023-04-01,1.5,120000000,2025-06-30,estimated,,,INR,,\n";
+  "Example Co,1000000,2023-04-01,1.5,120000000,2025-06-30,estimated,,,,,\n";
 
 export function holdingsCsv(text: string, workspace: Currency, newId: () => string): Imported<Holding> {
   const t = table(text);
@@ -93,7 +93,7 @@ export function holdingsCsv(text: string, workspace: Currency, newId: () => stri
     if (!invested || invested.startsWith("-")) return skip("Invested amount is not a number");
     if (!date) return skip("Investment date is not readable");
     const currency = (t.get(row, "currency") || workspace).toUpperCase();
-    if (currency !== "INR" && currency !== "USD") return skip(`${currency.slice(0, 5)} is not supported yet. Use INR or USD`);
+    if (!isCurrency(currency)) return skip(`${currency.slice(0, 5)} isn’t a currency code finxan knows. Use a code such as USD or EUR`);
     const status = t.get(row, "status").toLowerCase() || "estimated";
     if (status !== "estimated" && status !== "realised" && status !== "realized") return skip("Status must be estimated or realised");
     const realised = status !== "estimated";
@@ -108,7 +108,7 @@ export function holdingsCsv(text: string, workspace: Currency, newId: () => stri
       fx = { from: currency, to: workspace, rate, date: fd };
       try { convert(new D(1), currency, workspace, fx); } catch (e) { return skip((e as Error).message); }
     }
-    const m = (amount: string) => ({ amount, currency: currency as Currency, source: "imported" as const });
+    const m = (amount: string) => ({ amount, currency, source: "imported" as const });
     out.rows.push({
       id: newId(), company, invested: m(invested), date, ownershipPct: { value: own ?? "0", source: "imported" }, valuation: m(val ?? "0"), valuationDate: vd ?? date,
       status: realised ? "realised" : "estimated", ...(realised ? { proceeds: m(back!), proceedsDate: bd! } : {}), ...(fx ? { fx } : {}),
