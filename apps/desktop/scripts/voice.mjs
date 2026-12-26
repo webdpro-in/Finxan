@@ -39,7 +39,13 @@ if (!existsSync(helper) || !existsSync(join(dir, "espeak-ng-data/hi_dict"))) {
   const headers = join(tree, "src/include"); mkdirSync(join(headers, "espeak"), { recursive: true }); rmSync(join(headers, "espeak/speak_lib.h"), { force: true });
   copyFileSync(join(headers, "espeak-ng/speak_lib.h"), join(headers, "espeak/speak_lib.h"));
   const off = ["BUILD_SHARED_LIBS", "USE_ASYNC", "USE_MBROLA", "USE_LIBSONIC", "USE_LIBPCAUDIO", "USE_KLATT", "USE_SPEECHPLAYER"].map((o) => `-D${o}=OFF`);
-  run("cmake", ["-S", tree, "-B", built, "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", ...(process.platform === "darwin" ? ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"] : []), ...off]);
+  const windows = process.platform === "win32" ? ["-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"] : []; // Needs no extra Microsoft files on the user's computer.
+  if (windows.length) {
+    // Microsoft's compiler doesn't have this check, so answer "no" for it without changing the source.
+    const shim = join(src, "windows.h.txt"); writeFileSync(shim, "#ifndef __has_include_next\n#define __has_include_next(x) 0\n#endif\n");
+    process.env.CFLAGS = `/FI"${shim}"`;
+  }
+  run("cmake", ["-S", tree, "-B", built, "-DCMAKE_BUILD_TYPE=Release", ...windows, "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", ...(process.platform === "darwin" ? ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"] : []), ...off]);
   run("cmake", ["--build", built, "--config", "Release", "-j", "4"]);
   const program = [`src/espeak-ng${exe}`, `src/Release/espeak-ng${exe}`].map((f) => join(built, f)).find(existsSync);
   copyFileSync(program, helper);
